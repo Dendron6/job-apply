@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Подача</title>
+  </head>
+  <body>
+    <div class="page">
+      <header class="top">
+        <div>
+          <p class="eyebrow">QA Automation</p>
+          <h1>Подача</h1>
+          <p class="lede">
+            Звірка резюме з описом вакансії і список заявок. У текст резюме потрапляють лише навички з профілю.
+          </p>
+        </div>
+        <div class="top-actions">
+          <button type="button" id="export-data" class="ghost">Експорт</button>
+          <button type="button" id="import-data" class="ghost">Імпорт</button>
+          <input id="import-file" type="file" accept="application/json" hidden />
+        </div>
+      </header>
+
+      <main class="layout">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Профіль</h2>
+            <button type="button" id="use-example-profile" class="text-button">Вставити шаблон</button>
+          </div>
+          <form id="profile-form">
+            <label>Ім'я <input id="fullName" autocomplete="name" /></label>
+            <label>Цільова роль <input id="targetTitle" placeholder="QA Automation Engineer" /></label>
+            <div class="split">
+              <label>Місто <input id="location" /></label>
+              <label>Email <input id="email" type="email" autocomplete="email" /></label>
+            </div>
+            <div class="split">
+              <label>Телефон <input id="phone" autocomplete="tel" /></label>
+              <label>Посилання <input id="links" placeholder="LinkedIn, GitHub" /></label>
+            </div>
+            <label>Summary <textarea id="summary" rows="4"></textarea></label>
+            <div class="skills-field">
+              <span>Навички</span>
+              <div id="skill-chips" class="chips"></div>
+              <input id="skill-input" list="skill-list" placeholder="Playwright, SQL — Enter або кома" />
+              <datalist id="skill-list"></datalist>
+            </div>
+            <label>Досвід <textarea id="experience" rows="7"></textarea></label>
+            <label>Проєкти <textarea id="projects" rows="4"></textarea></label>
+            <label>Освіта <textarea id="education" rows="3"></textarea></label>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Вакансія</h2>
+            <button type="button" id="use-example-job" class="text-button">Приклад опису</button>
+          </div>
+          <form id="job-form">
+            <div class="split">
+              <label>Компанія <input id="company" /></label>
+              <label>Роль <input id="role" /></label>
+            </div>
+            <label>Посилання на вакансію <input id="url" type="url" placeholder="https://" /></label>
+            <label>Опис <textarea id="jd" rows="12" placeholder="Встав повний текст вакансії"></textarea></label>
+            <div class="row-actions">
+              <button type="button" id="analyze" class="primary">Розібрати вакансію</button>
+              <span class="hint">Ctrl+Enter</span>
+            </div>
+            <div id="result" hidden>
+              <div id="result-body"></div>
+              <div class="row-actions">
+                <button type="button" id="copy-headline" class="ghost">Рядок у summary</button>
+                <button type="button" id="copy-resume" class="ghost">Текст резюме</button>
+                <button type="button" id="copy-letter" class="ghost">Супровідний лист</button>
+              </div>
+            </div>
+            <div class="save-box">
+              <label>Статус
+                <select id="status">
+                  <option value="draft">Чернетка</option>
+                  <option value="applied" selected>Подано</option>
+                  <option value="replied">Відповідь</option>
+                  <option value="interview">Інтерв'ю</option>
+                  <option value="offer">Офер</option>
+                  <option value="rejected">Відмова</option>
+                </select>
+              </label>
+              <label class="grow">Нотатка <input id="notes" /></label>
+              <button type="button" id="save-app" class="primary">Додати в список</button>
+            </div>
+          </form>
+        </section>
+      </main>
+
+      <section class="panel tracker">
+        <h2>Заявки</h2>
+        <p id="app-empty" class="empty">Збережених заявок ще немає.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Дата</th>
+                <th>Компанія</th>
+                <th>Роль</th>
+                <th>Збіг</th>
+                <th>Статус</th>
+                <th>Нотатка</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="app-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+    <div id="toast" role="status"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
