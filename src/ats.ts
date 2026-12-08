@@ -126,6 +126,10 @@ export function catalogLabels(): string[] {
   return Object.values(LABEL_OVERRIDES).sort((a, b) => a.localeCompare(b, "en"));
 }
 
+export function catalogMentions(text: string): string[] {
+  return extractIds(text, CATALOG).map((id) => LABEL_OVERRIDES[id] ?? id);
+}
+
 export function analyze(profile: Profile, jd: string): Analysis {
   const custom = customLabels(profile);
   const catalog = buildCatalog(profile);

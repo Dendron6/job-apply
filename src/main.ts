@@ -1,6 +1,7 @@
 import { analyze, catalogLabels } from "./ats";
 import { bookmarkletHref, captureFromHash, fieldsFromCapture } from "./capture";
 import { exampleJob, exampleProfile } from "./example";
+import { loadGeminiKey, saveGeminiKey, tailorResume, TailorError, type TailorDraft } from "./gemini";
 import { textFromPdf } from "./pdf-text";
 import { coverLetter, resumeText, tailoredHeadline } from "./resume";
 import { allResumes, clearResumes, decodeBytes, deleteResume, encodeBytes, getResume, putResume } from "./resume-files";
@@ -28,10 +29,14 @@ let applications = loadApplications();
 let lastAnalysis: Analysis | null = null;
 let toastTimer = 0;
 let saving = false;
+let tailoring = false;
+let tailorGeneration = 0;
+let tailoredDraft: TailorDraft | null = null;
 
 const skillInput = byId<HTMLInputElement>("skill-input");
 
 fillProfile(loadProfile());
+byId<HTMLInputElement>("gemini-key").value = loadGeminiKey();
 fillSkillList();
 renderApplications();
 wireEvents();
@@ -44,6 +49,7 @@ function wireEvents(): void {
   byId<HTMLFormElement>("profile-form").addEventListener("input", (event) => {
     if ((event.target as HTMLElement).id === "skill-input") return;
     saveProfile(readProfile());
+    clearTailor();
   });
   skillInput.addEventListener("keydown", (event) => {
     if (event.key !== "Enter") return;
@@ -57,6 +63,7 @@ function wireEvents(): void {
     if (!confirmReplace("Replace the current profile with the template?")) return;
     fillProfile(exampleProfile);
     saveProfile(readProfile());
+    clearTailor();
   });
   byId("load-pdf").addEventListener("click", () => byId<HTMLInputElement>("pdf-file").click());
   byId<HTMLInputElement>("pdf-file").addEventListener("change", () => {
@@ -67,8 +74,17 @@ function wireEvents(): void {
   });
   byId("use-example-job").addEventListener("click", () => {
     byId<HTMLTextAreaElement>("jd").value = exampleJob;
+    clearTailor();
+  });
+  byId<HTMLTextAreaElement>("jd").addEventListener("input", clearTailor);
+  byId<HTMLInputElement>("gemini-key").addEventListener("input", () => {
+    saveGeminiKey(byId<HTMLInputElement>("gemini-key").value);
   });
   byId("analyze").addEventListener("click", runAnalysis);
+  byId("tailor").addEventListener("click", () => {
+    void tailorCurrentJob();
+  });
+  byId("discard-tailor").addEventListener("click", clearTailor);
   byId("copy-headline").addEventListener("click", () => copyText(currentHeadline()));
   byId("copy-resume").addEventListener("click", () => copyText(currentResume()));
   byId("copy-letter").addEventListener("click", () => copyText(currentLetter()));
@@ -103,6 +119,7 @@ function applyIncomingJob(): void {
   if (fields.role) byId<HTMLInputElement>("role").value = fields.role;
   if (fields.url) byId<HTMLInputElement>("url").value = fields.url;
   if (fields.text) byId<HTMLTextAreaElement>("jd").value = fields.text;
+  clearTailor();
   if (fields.text) runAnalysis();
   toast("Job loaded from the page");
 }
@@ -112,6 +129,84 @@ function runAnalysis(): void {
   const analysis = analyze(readProfile(), byId<HTMLTextAreaElement>("jd").value);
   lastAnalysis = analysis;
   renderAnalysis(analysis);
+}
+
+async function tailorCurrentJob(): Promise<void> {
+  if (tailoring) return;
+  commitSkillInput(true);
+  const profile = readProfile();
+  if (!profileHasContent(profile)) {
+    toast("Fill in the profile first");
+    return;
+  }
+  const description = byId<HTMLTextAreaElement>("jd").value;
+  if (!description.trim()) {
+    toast("Paste the job description first");
+    return;
+  }
+  const generation = ++tailorGeneration;
+  const button = byId<HTMLButtonElement>("tailor");
+  tailoring = true;
+  button.disabled = true;
+  button.textContent = "Tailoring…";
+  try {
+    const draft = await tailorResume(
+      profile,
+      { company: value("company"), role: value("role"), description },
+      byId<HTMLInputElement>("gemini-key").value,
+    );
+    if (generation !== tailorGeneration) return;
+    tailoredDraft = draft;
+    renderTailor();
+    toast(
+      draft.addedSkills.length
+        ? "Review the draft. It adds tools that are not in the profile."
+        : "Tailored resume is ready. Add to list saves this version.",
+    );
+  } catch (error) {
+    if (generation !== tailorGeneration) return;
+    toast(error instanceof TailorError ? error.message : "Could not tailor the resume");
+  } finally {
+    tailoring = false;
+    button.disabled = false;
+    button.textContent = "Tailor resume";
+  }
+}
+
+function clearTailor(): void {
+  tailorGeneration += 1;
+  tailoredDraft = null;
+  renderTailor();
+}
+
+function renderTailor(): void {
+  const preview = byId("tailor-preview");
+  const warning = byId("tailor-warning");
+  const note = byId("resume-note");
+  if (!tailoredDraft) {
+    preview.hidden = true;
+    warning.hidden = true;
+    note.textContent = "Add to list saves a PDF of the profile. After Tailor resume, it saves that draft instead.";
+    return;
+  }
+  preview.hidden = false;
+  byId("tailor-text").textContent = [tailoredDraft.profile.summary.trim(), tailoredDraft.profile.experience.trim()]
+    .filter(Boolean)
+    .join("\n\n");
+  if (tailoredDraft.addedSkills.length === 0) {
+    warning.hidden = true;
+    note.textContent = "Add to list saves this tailored resume as the PDF. The profile form stays unchanged.";
+    return;
+  }
+  warning.hidden = false;
+  warning.textContent = `This draft adds ${formatAdded(tailoredDraft.addedSkills)}, which is not in the profile. Discard it or tailor again before adding to the list.`;
+  note.textContent = "This tailored draft will not be saved until the extra tools are gone.";
+}
+
+function formatAdded(skills: string[]): string {
+  if (skills.length <= 1) return skills[0] ?? "";
+  if (skills.length === 2) return `${skills[0]} and ${skills[1]}`;
+  return `${skills.slice(0, -1).join(", ")}, and ${skills.at(-1)}`;
 }
 
 function renderAnalysis(analysis: Analysis): void {
@@ -195,6 +290,11 @@ async function saveApplication(): Promise<void> {
       return;
     }
     const profile = readProfile();
+    if (tailoredDraft && tailoredDraft.addedSkills.length > 0) {
+      toast(`This draft adds ${formatAdded(tailoredDraft.addedSkills)}, which is not in the profile. Discard it or tailor again.`);
+      return;
+    }
+    const resumeProfile = tailoredDraft?.profile ?? profile;
     const analysis = lastAnalysis ?? analyze(profile, byId<HTMLTextAreaElement>("jd").value);
     const application: Application = {
       id: createId(),
@@ -208,10 +308,11 @@ async function saveApplication(): Promise<void> {
       headline: tailoredHeadline(profile, analysis),
       resumeName: "",
     };
-    if (profileHasContent(profile)) {
+    const usedTailor = tailoredDraft !== null;
+    if (profileHasContent(resumeProfile)) {
       try {
-        const bytes = await resumePdf(profile);
-        application.resumeName = resumeFileName(profile, company, role);
+        const bytes = await resumePdf(resumeProfile);
+        application.resumeName = resumeFileName(resumeProfile, company, role);
         await putResume(application.id, application.resumeName, bytes);
       } catch {
         application.resumeName = "";
@@ -221,8 +322,13 @@ async function saveApplication(): Promise<void> {
     applications = [application, ...applications];
     saveApplications(applications);
     renderApplications();
-    if (!application.resumeName && profileHasContent(profile)) return;
-    toast(application.resumeName ? "Application added. Resume PDF saved." : "Application added. Fill in the profile to save a resume PDF.");
+    if (!application.resumeName && profileHasContent(resumeProfile)) return;
+    clearTailor();
+    if (!application.resumeName) {
+      toast("Application added. Fill in the profile to save a resume PDF.");
+      return;
+    }
+    toast(usedTailor ? "Application added. Tailored resume PDF saved." : "Application added. Resume PDF saved.");
   } finally {
     saving = false;
   }
@@ -430,6 +536,7 @@ async function loadProfileFromPdf(file: File): Promise<void> {
   if (!confirmReplace("Replace the current profile with this PDF?")) return;
   fillProfile(profile);
   saveProfile(readProfile());
+  clearTailor();
   toast("Profile loaded from PDF");
 }
 
@@ -469,6 +576,7 @@ function renderSkills(): void {
       skills = skills.filter((item) => item !== skill);
       renderSkills();
       saveProfile(readProfile());
+      clearTailor();
     });
     box.append(chip);
   }
@@ -498,6 +606,7 @@ function addSkills(values: string[]): void {
   if (!changed) return;
   renderSkills();
   saveProfile(readProfile());
+  clearTailor();
 }
 
 function fillSkillList(): void {

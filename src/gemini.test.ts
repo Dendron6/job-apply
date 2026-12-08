@@ -1,0 +1,111 @@
+import { describe, expect, it, vi } from "vitest";
+import { draftFromModel, tailorPrompt, tailorResume, TailorError } from "./gemini";
+import { emptyProfile, type Profile } from "./types";
+
+function profile(patch: Partial<Profile> = {}): Profile {
+  return {
+    ...emptyProfile,
+    fullName: "Ada Lovelace",
+    email: "ada@example.com",
+    phone: "555-0100",
+    targetTitle: "QA Automation Engineer",
+    skills: ["Playwright", "SQL"],
+    summary: "I test web applications.",
+    experience: "03/2021 - 03/2024 QA Engineer, Acme, Boston\n- Built UI checks with Playwright.",
+    education: "State University",
+    ...patch,
+  };
+}
+
+describe("gemini tailor", () => {
+  it("asks for a rewrite without sending contact details", () => {
+    const prompt = tailorPrompt(profile(), { company: "Troy Web", role: "QA Engineer", description: "Playwright and SQL" });
+    expect(prompt).toContain("Do not add employers");
+    expect(prompt).toContain("Built UI checks with Playwright.");
+    expect(prompt).toContain("Troy Web");
+    expect(prompt).not.toContain("ada@example.com");
+    expect(prompt).not.toContain("555-0100");
+  });
+
+  it("keeps identity fields and reports a tool the profile does not have", () => {
+    const draft = draftFromModel(
+      profile(),
+      JSON.stringify({
+        summary: "QA engineer who uses Playwright and CSS.",
+        experience: "03/2021 - 03/2024 QA Engineer, Acme, Boston\n- Built UI checks with Playwright.",
+      }),
+    );
+    expect(draft.profile.fullName).toBe("Ada Lovelace");
+    expect(draft.profile.email).toBe("ada@example.com");
+    expect(draft.profile.skills).toEqual(["Playwright", "SQL"]);
+    expect(draft.profile.education).toBe("State University");
+    expect(draft.profile.summary).toContain("CSS");
+    expect(draft.addedSkills).toEqual(["CSS"]);
+  });
+
+  it("accepts wording that stays inside the profile", () => {
+    const draft = draftFromModel(
+      profile(),
+      JSON.stringify({
+        summary: "QA Automation Engineer focused on Playwright checks and SQL.",
+        experience: "03/2021 - 03/2024 QA Engineer, Acme, Boston\n- Automated UI checks with Playwright and SQL.",
+      }),
+    );
+    expect(draft.addedSkills).toEqual([]);
+    expect(draft.profile.experience).toContain("03/2021");
+  });
+
+  it("discards a draft that drops an employment date", () => {
+    expect(() =>
+      draftFromModel(
+        profile(),
+        JSON.stringify({
+          summary: "QA engineer.",
+          experience: "QA Engineer, Acme\n- Built UI checks with Playwright.",
+        }),
+      ),
+    ).toThrow(TailorError);
+  });
+
+  it("sends the profile to Gemini and reads the JSON resume", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => {
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      summary: "I test web applications with Playwright.",
+                      experience: "03/2021 - 03/2024 QA Engineer, Acme, Boston\n- Built UI checks with Playwright.",
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const draft = await tailorResume(profile(), { company: "Acme", role: "QA", description: "Playwright" }, "test-key", fetchImpl);
+    expect(draft.addedSkills).toEqual([]);
+    expect(draft.profile.summary).toContain("Playwright");
+    const call = fetchImpl.mock.calls[0];
+    expect(String(call?.[0])).toContain("gemini-3.8-flash");
+    const init = call?.[1];
+    expect(init?.headers).toMatchObject({ "x-goog-api-key": "test-key" });
+    expect(String(init?.body)).not.toContain("ada@example.com");
+  });
+
+  it("explains a rejected key", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => {
+      return new Response(JSON.stringify({ error: { message: "API key not valid. Please pass a valid API key." } }), { status: 400 });
+    });
+    await expect(
+      tailorResume(profile(), { company: "Acme", role: "QA", description: "Playwright" }, "bad", fetchImpl),
+    ).rejects.toThrow("This Gemini key was rejected");
+  });
+});

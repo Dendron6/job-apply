@@ -69,9 +69,22 @@
             <label>Job link <input id="url" type="url" placeholder="https://" /></label>
             <p class="note">On an open job page, click <a id="send-bookmark">Send to Apply</a>. Drag that link to the bookmarks bar once.</p>
             <label>Description <textarea id="jd" rows="12" placeholder="Paste the full job description"></textarea></label>
+            <label>Gemini API key
+              <input id="gemini-key" type="password" autocomplete="off" spellcheck="false" placeholder="From Google AI Studio" />
+            </label>
+            <p class="note">The key stays in this browser. On the free tier, Google may use the resume text to improve its products. <a id="gemini-key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a free key</a>.</p>
             <div class="row-actions">
               <button type="button" id="analyze" class="primary">Analyze job</button>
+              <button type="button" id="tailor" class="ghost">Tailor resume</button>
               <span class="hint">Ctrl+Enter</span>
+            </div>
+            <div id="tailor-preview" hidden>
+              <p class="group-title">Tailored resume</p>
+              <p id="tailor-warning" class="warning" hidden></p>
+              <pre id="tailor-text"></pre>
+              <div class="row-actions">
+                <button type="button" id="discard-tailor" class="ghost">Discard</button>
+              </div>
             </div>
             <div id="result" hidden>
               <div id="result-body"></div>
@@ -95,7 +108,7 @@
               <label class="grow">Note <input id="notes" /></label>
               <button type="button" id="save-app" class="primary">Add to list</button>
             </div>
-            <p class="note">Add to list also saves a PDF of the profile as it is now. Download that file from the row when you need it for an interview.</p>
+            <p id="resume-note" class="note">Add to list saves a PDF of the profile. After Tailor resume, it saves that draft instead.</p>
           </form>
         </section>
       </main>

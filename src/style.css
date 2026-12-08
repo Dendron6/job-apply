@@ -215,7 +215,27 @@ input:focus, textarea:focus, select:focus {
 
 .note { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
 
-#send-bookmark { color: var(--link); }
+#send-bookmark, #gemini-key-link { color: var(--link); }
+
+.tailor-preview {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+  padding: 16px;
+}
+
+.tailor-preview[hidden] { display: none; }
+
+.tailor-preview pre {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.warning { margin: 0; color: var(--clay); }
 
 .save-box { align-items: end; }
 .save-box .grow { flex: 1; }
