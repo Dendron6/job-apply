@@ -3,6 +3,8 @@ import { bookmarkletHref, captureFromHash, fieldsFromCapture } from "./capture";
 import { exampleJob, exampleProfile } from "./example";
 import { textFromPdf } from "./pdf-text";
 import { coverLetter, resumeText, tailoredHeadline } from "./resume";
+import { allResumes, clearResumes, decodeBytes, deleteResume, encodeBytes, getResume, putResume } from "./resume-files";
+import { resumeFileName, resumePdf } from "./resume-pdf";
 import { profileFromResumeText, profileHasContent } from "./resume-profile";
 import { exportData, importData, loadApplications, loadProfile, saveApplications, saveProfile } from "./storage";
 import "./style.css";
@@ -25,6 +27,7 @@ let skills: string[] = [];
 let applications = loadApplications();
 let lastAnalysis: Analysis | null = null;
 let toastTimer = 0;
+let saving = false;
 
 const skillInput = byId<HTMLInputElement>("skill-input");
 
@@ -180,31 +183,49 @@ function tagBlock(title: string, labels: string[], className: string): HTMLEleme
   return wrap;
 }
 
-function saveApplication(): void {
-  commitSkillInput(true);
-  const company = value("company").trim();
-  const role = value("role").trim();
-  if (!company && !role) {
-    toast("Enter a company or role title");
-    return;
+async function saveApplication(): Promise<void> {
+  if (saving) return;
+  saving = true;
+  try {
+    commitSkillInput(true);
+    const company = value("company").trim();
+    const role = value("role").trim();
+    if (!company && !role) {
+      toast("Enter a company or role title");
+      return;
+    }
+    const profile = readProfile();
+    const analysis = lastAnalysis ?? analyze(profile, byId<HTMLTextAreaElement>("jd").value);
+    const application: Application = {
+      id: createId(),
+      company,
+      role,
+      url: value("url").trim(),
+      status: byId<HTMLSelectElement>("status").value as Status,
+      createdAt: new Date().toISOString(),
+      score: analysis.score,
+      notes: value("notes").trim(),
+      headline: tailoredHeadline(profile, analysis),
+      resumeName: "",
+    };
+    if (profileHasContent(profile)) {
+      try {
+        const bytes = await resumePdf(profile);
+        application.resumeName = resumeFileName(profile, company, role);
+        await putResume(application.id, application.resumeName, bytes);
+      } catch {
+        application.resumeName = "";
+        toast("Application added, but the resume PDF could not be stored");
+      }
+    }
+    applications = [application, ...applications];
+    saveApplications(applications);
+    renderApplications();
+    if (!application.resumeName && profileHasContent(profile)) return;
+    toast(application.resumeName ? "Application added. Resume PDF saved." : "Application added. Fill in the profile to save a resume PDF.");
+  } finally {
+    saving = false;
   }
-  const profile = readProfile();
-  const analysis = lastAnalysis ?? analyze(profile, byId<HTMLTextAreaElement>("jd").value);
-  const application: Application = {
-    id: createId(),
-    company,
-    role,
-    url: value("url").trim(),
-    status: byId<HTMLSelectElement>("status").value as Status,
-    createdAt: new Date().toISOString(),
-    score: analysis.score,
-    notes: value("notes").trim(),
-    headline: tailoredHeadline(profile, analysis),
-  };
-  applications = [application, ...applications];
-  saveApplications(applications);
-  renderApplications();
-  toast("Application added");
 }
 
 function renderApplications(): void {
@@ -246,12 +267,15 @@ function applicationRow(application: Application): HTMLTableRowElement {
   notesCell.append(notes);
   row.append(notesCell);
 
+  row.append(resumeCell(application));
+
   const actionCell = document.createElement("td");
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "danger";
   remove.textContent = "Remove";
   remove.addEventListener("click", () => {
+    void deleteResume(application.id);
     applications = applications.filter((item) => item.id !== application.id);
     saveApplications(applications);
     renderApplications();
@@ -259,6 +283,41 @@ function applicationRow(application: Application): HTMLTableRowElement {
   actionCell.append(remove);
   row.append(actionCell);
   return row;
+}
+
+function resumeCell(application: Application): HTMLTableCellElement {
+  const cellElement = document.createElement("td");
+  if (!application.resumeName) {
+    cellElement.textContent = "—";
+    return cellElement;
+  }
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "ghost small";
+  button.textContent = "Download";
+  button.addEventListener("click", () => {
+    void downloadResume(application);
+  });
+  cellElement.append(button);
+  return cellElement;
+}
+
+async function downloadResume(application: Application): Promise<void> {
+  let blob: Blob | null = null;
+  try {
+    blob = await getResume(application.id);
+  } catch {
+    blob = null;
+  }
+  if (!blob) {
+    toast("This resume PDF is no longer in the browser");
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = application.resumeName || "resume.pdf";
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
 
 function companyCell(application: Application): HTMLTableCellElement {
@@ -283,9 +342,22 @@ function updateApplication(id: string, patch: Partial<Application>): void {
   saveApplications(applications);
 }
 
-function downloadBackup(): void {
+async function downloadBackup(): Promise<void> {
   commitSkillInput(true);
-  const payload = JSON.stringify(exportData(readProfile(), applications), null, 2);
+  let stored: Awaited<ReturnType<typeof allResumes>> = [];
+  try {
+    stored = await allResumes();
+  } catch {
+    if (applications.some((item) => item.resumeName)) toast("Export does not include resume PDFs");
+  }
+  const byId = new Map(stored.map((file) => [file.id, file]));
+  const resumes = applications.flatMap((application) => {
+    if (!application.resumeName) return [];
+    const file = byId.get(application.id);
+    if (!file || file.bytes.length === 0) return [];
+    return [{ id: application.id, fileName: application.resumeName, data: encodeBytes(file.bytes) }];
+  });
+  const payload = JSON.stringify(exportData(readProfile(), applications, resumes), null, 2);
   const blob = new Blob([payload], { type: "application/json" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
@@ -312,12 +384,28 @@ async function importBackup(): Promise<void> {
     return;
   }
   if (!confirm("Replace the profile and application list with data from the file?")) return;
+  const restored: string[] = [];
+  let resumesStored = true;
+  try {
+    await clearResumes();
+    for (const resume of backup.resumes) {
+      const bytes = decodeBytes(resume.data);
+      if (!bytes) continue;
+      await putResume(resume.id, resume.fileName, bytes);
+      restored.push(resume.id);
+    }
+  } catch {
+    resumesStored = false;
+  }
+  const kept = new Set(restored);
   fillProfile(backup.profile);
   saveProfile(readProfile());
-  applications = backup.applications;
+  applications = backup.applications.map((application) =>
+    resumesStored && application.resumeName && !kept.has(application.id) ? { ...application, resumeName: "" } : application,
+  );
   saveApplications(applications);
   renderApplications();
-  toast("Data imported");
+  toast(resumesStored ? "Data imported" : "List imported, but resume PDFs could not be stored");
 }
 
 function confirmReplace(message: string): boolean {

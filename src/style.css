@@ -151,6 +151,8 @@ input:focus, textarea:focus, select:focus {
 
 .danger { color: var(--clay); border-color: #e7d2ce; }
 
+.small { padding: 6px 10px; }
+
 .text-button {
   background: transparent;
   color: var(--link);

@@ -17,10 +17,17 @@ const PROFILE_FIELDS = [
   "education",
 ] as const;
 
+export type ResumeBackup = {
+  id: string;
+  fileName: string;
+  data: string;
+};
+
 export type Backup = {
   version: 1;
   profile: Profile;
   applications: Application[];
+  resumes: ResumeBackup[];
 };
 
 export function loadProfile(): Profile {
@@ -44,8 +51,8 @@ export function saveApplications(applications: Application[]): void {
   writeJson(APPS_KEY, applications);
 }
 
-export function exportData(profile: Profile, applications: Application[]): Backup {
-  return { version: 1, profile, applications };
+export function exportData(profile: Profile, applications: Application[], resumes: ResumeBackup[] = []): Backup {
+  return { version: 1, profile, applications, resumes };
 }
 
 export function importData(value: unknown): Backup | null {
@@ -61,6 +68,7 @@ export function importData(value: unknown): Backup | null {
           return application ? [application] : [];
         })
       : [],
+    resumes: sanitizeResumes(raw.resumes),
   };
 }
 
@@ -89,7 +97,20 @@ function sanitizeApplication(value: unknown): Application | null {
     score: typeof raw.score === "number" ? raw.score : null,
     notes: typeof raw.notes === "string" ? raw.notes : "",
     headline: typeof raw.headline === "string" ? raw.headline : "",
+    resumeName: typeof raw.resumeName === "string" ? raw.resumeName : "",
   };
+}
+
+function sanitizeResumes(value: unknown): ResumeBackup[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const raw = item as Partial<ResumeBackup>;
+    if (typeof raw.id !== "string" || !raw.id) return [];
+    if (typeof raw.fileName !== "string" || !raw.fileName) return [];
+    if (typeof raw.data !== "string" || !raw.data) return [];
+    return [{ id: raw.id, fileName: raw.fileName, data: raw.data }];
+  });
 }
 
 function readJson(key: string): unknown {

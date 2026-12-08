@@ -47,6 +47,7 @@ export type Application = {
   score: number | null;
   notes: string;
   headline: string;
+  resumeName: string;
 };
 
 export type SkillGroup = {
