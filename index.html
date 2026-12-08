@@ -1,23 +1,23 @@
 <!doctype html>
-<html lang="uk">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Подача</title>
+    <title>Apply</title>
   </head>
   <body>
     <div class="page">
       <header class="top">
         <div>
           <p class="eyebrow">QA Automation</p>
-          <h1>Подача</h1>
+          <h1>Apply</h1>
           <p class="lede">
-            Звірка резюме з описом вакансії і список заявок. У текст резюме потрапляють лише навички з профілю.
+            Match a resume to a job description and keep a list of applications. The resume text only includes skills from your profile.
           </p>
         </div>
         <div class="top-actions">
-          <button type="button" id="export-data" class="ghost">Експорт</button>
-          <button type="button" id="import-data" class="ghost">Імпорт</button>
+          <button type="button" id="export-data" class="ghost">Export</button>
+          <button type="button" id="import-data" class="ghost">Import</button>
           <input id="import-file" type="file" accept="application/json" hidden />
         </div>
       </header>
@@ -25,88 +25,92 @@
       <main class="layout">
         <section class="panel">
           <div class="panel-head">
-            <h2>Профіль</h2>
-            <button type="button" id="use-example-profile" class="text-button">Вставити шаблон</button>
+            <h2>Profile</h2>
+            <div class="profile-actions">
+              <button type="button" id="load-pdf" class="text-button">Load PDF</button>
+              <button type="button" id="use-example-profile" class="text-button">Use template</button>
+              <input id="pdf-file" type="file" accept="application/pdf,.pdf" hidden />
+            </div>
           </div>
           <form id="profile-form">
-            <label>Ім'я <input id="fullName" autocomplete="name" /></label>
-            <label>Цільова роль <input id="targetTitle" placeholder="QA Automation Engineer" /></label>
+            <label>Name <input id="fullName" autocomplete="name" /></label>
+            <label>Target role <input id="targetTitle" placeholder="QA Automation Engineer" /></label>
             <div class="split">
-              <label>Місто <input id="location" /></label>
+              <label>City <input id="location" /></label>
               <label>Email <input id="email" type="email" autocomplete="email" /></label>
             </div>
             <div class="split">
-              <label>Телефон <input id="phone" autocomplete="tel" /></label>
-              <label>Посилання <input id="links" placeholder="LinkedIn, GitHub" /></label>
+              <label>Phone <input id="phone" autocomplete="tel" /></label>
+              <label>Links <input id="links" placeholder="LinkedIn, GitHub" /></label>
             </div>
             <label>Summary <textarea id="summary" rows="4"></textarea></label>
             <div class="skills-field">
-              <span>Навички</span>
+              <span>Skills</span>
               <div id="skill-chips" class="chips"></div>
-              <input id="skill-input" list="skill-list" placeholder="Playwright, SQL — Enter або кома" />
+              <input id="skill-input" list="skill-list" placeholder="Playwright, SQL — Enter or comma" />
               <datalist id="skill-list"></datalist>
             </div>
-            <label>Досвід <textarea id="experience" rows="7"></textarea></label>
-            <label>Проєкти <textarea id="projects" rows="4"></textarea></label>
-            <label>Освіта <textarea id="education" rows="3"></textarea></label>
+            <label>Experience <textarea id="experience" rows="7"></textarea></label>
+            <label>Projects <textarea id="projects" rows="4"></textarea></label>
+            <label>Education <textarea id="education" rows="3"></textarea></label>
           </form>
         </section>
 
         <section class="panel">
           <div class="panel-head">
-            <h2>Вакансія</h2>
-            <button type="button" id="use-example-job" class="text-button">Приклад опису</button>
+            <h2>Job</h2>
+            <button type="button" id="use-example-job" class="text-button">Sample description</button>
           </div>
           <form id="job-form">
             <div class="split">
-              <label>Компанія <input id="company" /></label>
-              <label>Роль <input id="role" /></label>
+              <label>Company <input id="company" /></label>
+              <label>Role <input id="role" /></label>
             </div>
-            <label>Посилання на вакансію <input id="url" type="url" placeholder="https://" /></label>
-            <label>Опис <textarea id="jd" rows="12" placeholder="Встав повний текст вакансії"></textarea></label>
+            <label>Job link <input id="url" type="url" placeholder="https://" /></label>
+            <label>Description <textarea id="jd" rows="12" placeholder="Paste the full job description"></textarea></label>
             <div class="row-actions">
-              <button type="button" id="analyze" class="primary">Розібрати вакансію</button>
+              <button type="button" id="analyze" class="primary">Analyze job</button>
               <span class="hint">Ctrl+Enter</span>
             </div>
             <div id="result" hidden>
               <div id="result-body"></div>
               <div class="row-actions">
-                <button type="button" id="copy-headline" class="ghost">Рядок у summary</button>
-                <button type="button" id="copy-resume" class="ghost">Текст резюме</button>
-                <button type="button" id="copy-letter" class="ghost">Супровідний лист</button>
+                <button type="button" id="copy-headline" class="ghost">Summary line</button>
+                <button type="button" id="copy-resume" class="ghost">Resume text</button>
+                <button type="button" id="copy-letter" class="ghost">Cover letter</button>
               </div>
             </div>
             <div class="save-box">
-              <label>Статус
+              <label>Status
                 <select id="status">
-                  <option value="draft">Чернетка</option>
-                  <option value="applied" selected>Подано</option>
-                  <option value="replied">Відповідь</option>
-                  <option value="interview">Інтерв'ю</option>
-                  <option value="offer">Офер</option>
-                  <option value="rejected">Відмова</option>
+                  <option value="draft">Draft</option>
+                  <option value="applied" selected>Applied</option>
+                  <option value="replied">Replied</option>
+                  <option value="interview">Interview</option>
+                  <option value="offer">Offer</option>
+                  <option value="rejected">Rejected</option>
                 </select>
               </label>
-              <label class="grow">Нотатка <input id="notes" /></label>
-              <button type="button" id="save-app" class="primary">Додати в список</button>
+              <label class="grow">Note <input id="notes" /></label>
+              <button type="button" id="save-app" class="primary">Add to list</button>
             </div>
           </form>
         </section>
       </main>
 
       <section class="panel tracker">
-        <h2>Заявки</h2>
-        <p id="app-empty" class="empty">Збережених заявок ще немає.</p>
+        <h2>Applications</h2>
+        <p id="app-empty" class="empty">No saved applications yet.</p>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Дата</th>
-                <th>Компанія</th>
-                <th>Роль</th>
-                <th>Збіг</th>
-                <th>Статус</th>
-                <th>Нотатка</th>
+                <th>Date</th>
+                <th>Company</th>
+                <th>Role</th>
+                <th>Match</th>
+                <th>Status</th>
+                <th>Note</th>
                 <th></th>
               </tr>
             </thead>

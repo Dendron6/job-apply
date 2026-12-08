@@ -1,6 +1,8 @@
 import { analyze, catalogLabels } from "./ats";
 import { exampleJob, exampleProfile } from "./example";
+import { textFromPdf } from "./pdf-text";
 import { coverLetter, resumeText, tailoredHeadline } from "./resume";
+import { profileFromResumeText, profileHasContent } from "./resume-profile";
 import { exportData, importData, loadApplications, loadProfile, saveApplications, saveProfile } from "./storage";
 import "./style.css";
 import { STATUSES, type Analysis, type Application, type Profile, type Status } from "./types";
@@ -46,11 +48,16 @@ function wireEvents(): void {
     if (skillInput.value.includes(",")) commitSkillInput(false);
   });
   byId("use-example-profile").addEventListener("click", () => {
-    const current = readProfile();
-    const dirty = FIELD_IDS.some((id) => current[id].trim()) || skills.length > 0;
-    if (dirty && !confirm("Замінити поточний профіль шаблоном?")) return;
+    if (!confirmReplace("Replace the current profile with the template?")) return;
     fillProfile(exampleProfile);
     saveProfile(readProfile());
+  });
+  byId("load-pdf").addEventListener("click", () => byId<HTMLInputElement>("pdf-file").click());
+  byId<HTMLInputElement>("pdf-file").addEventListener("change", () => {
+    const input = byId<HTMLInputElement>("pdf-file");
+    const file = input.files?.[0];
+    input.value = "";
+    if (file) void loadProfileFromPdf(file);
   });
   byId("use-example-job").addEventListener("click", () => {
     byId<HTMLTextAreaElement>("jd").value = exampleJob;
@@ -87,30 +94,31 @@ function renderAnalysis(analysis: Analysis): void {
   const scoreLine = document.createElement("div");
   scoreLine.className = "score-line";
   const score = document.createElement("div");
-  score.className = `score-num ${scoreClass(analysis.score)}`;
+  score.className = "score-num";
+  if (analysis.score !== null) score.style.color = scoreColor(analysis.score);
   score.textContent = analysis.score === null ? "—" : `${analysis.score}%`;
   const caption = document.createElement("p");
   caption.className = "score-caption";
   caption.textContent =
     analysis.score === null
-      ? "Не знайшов конкретних інструментів у описі. Встав повний текст вакансії."
-      : "Збіг з обов'язковими вимогами. Рахується варіант «A or B», якщо в профілі є хоча б один.";
+      ? "No specific tools found in the description. Paste the full job text."
+      : "Match against required skills. A line like “A or B” counts if the profile has at least one.";
   scoreLine.append(score, caption);
   body.append(scoreLine);
 
   if (analysis.yearsMention) {
     const years = document.createElement("p");
     years.className = "note";
-    years.textContent = `В описі зазначено досвід: ${analysis.yearsMention}. Роки тут не звіряються.`;
+    years.textContent = `The description mentions ${analysis.yearsMention} of experience. Years are not compared here.`;
     body.append(years);
   }
 
-  body.append(tagBlock("Є в профілі", analysis.required.filter((group) => group.matched).map((group) => group.matchedLabel ?? group.label), "tag"));
-  body.append(tagBlock("Немає в профілі", analysis.missing.map((group) => group.label), "tag miss"));
+  body.append(tagBlock("In profile", analysis.required.filter((group) => group.matched).map((group) => group.matchedLabel ?? group.label), "tag"));
+  body.append(tagBlock("Missing from profile", analysis.missing.map((group) => group.label), "tag miss"));
   body.append(
     tagBlock(
-      "Бажані",
-      analysis.preferred.map((skill) => (skill.matched ? skill.label : `${skill.label} — немає`)),
+      "Preferred",
+      analysis.preferred.map((skill) => (skill.matched ? skill.label : `${skill.label} — missing`)),
       "tag soft",
     ),
   );
@@ -130,7 +138,7 @@ function tagBlock(title: string, labels: string[], className: string): HTMLEleme
   if (labels.length === 0) {
     const empty = document.createElement("p");
     empty.className = "note";
-    empty.textContent = "Немає";
+    empty.textContent = "None";
     wrap.append(empty);
     return wrap;
   }
@@ -151,7 +159,7 @@ function saveApplication(): void {
   const company = value("company").trim();
   const role = value("role").trim();
   if (!company && !role) {
-    toast("Вкажи компанію або назву ролі");
+    toast("Enter a company or role title");
     return;
   }
   const profile = readProfile();
@@ -170,7 +178,7 @@ function saveApplication(): void {
   applications = [application, ...applications];
   saveApplications(applications);
   renderApplications();
-  toast("Заявку додано");
+  toast("Application added");
 }
 
 function renderApplications(): void {
@@ -185,10 +193,10 @@ function renderApplications(): void {
 
 function applicationRow(application: Application): HTMLTableRowElement {
   const row = document.createElement("tr");
-  row.append(cell(new Date(application.createdAt).toLocaleDateString("uk-UA")));
+  row.append(cell(new Date(application.createdAt).toLocaleDateString("en-US")));
   row.append(companyCell(application));
   row.append(cell(application.role || "—"));
-  row.append(cell(application.score === null ? "—" : `${application.score}%`));
+  row.append(scoreCell(application.score));
 
   const statusCell = document.createElement("td");
   const select = document.createElement("select");
@@ -216,7 +224,7 @@ function applicationRow(application: Application): HTMLTableRowElement {
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "danger";
-  remove.textContent = "Прибрати";
+  remove.textContent = "Remove";
   remove.addEventListener("click", () => {
     applications = applications.filter((item) => item.id !== application.id);
     saveApplications(applications);
@@ -269,21 +277,46 @@ async function importBackup(): Promise<void> {
   try {
     parsed = JSON.parse(await file.text());
   } catch {
-    toast("Файл не є JSON");
+    toast("File is not JSON");
     return;
   }
   const backup = importData(parsed);
   if (!backup) {
-    toast("Цей JSON не підходить");
+    toast("This JSON does not match");
     return;
   }
-  if (!confirm("Замінити профіль і список заявок даними з файлу?")) return;
+  if (!confirm("Replace the profile and application list with data from the file?")) return;
   fillProfile(backup.profile);
   saveProfile(readProfile());
   applications = backup.applications;
   saveApplications(applications);
   renderApplications();
-  toast("Дані імпортовано");
+  toast("Data imported");
+}
+
+function confirmReplace(message: string): boolean {
+  const current = readProfile();
+  const dirty = FIELD_IDS.some((id) => current[id].trim()) || skills.length > 0;
+  return !dirty || confirm(message);
+}
+
+async function loadProfileFromPdf(file: File): Promise<void> {
+  let text = "";
+  try {
+    text = await textFromPdf(await file.arrayBuffer());
+  } catch {
+    toast("Could not read this PDF");
+    return;
+  }
+  const profile = profileFromResumeText(text);
+  if (!profileHasContent(profile)) {
+    toast("This PDF has no readable text");
+    return;
+  }
+  if (!confirmReplace("Replace the current profile with this PDF?")) return;
+  fillProfile(profile);
+  saveProfile(readProfile());
+  toast("Profile loaded from PDF");
 }
 
 function fillProfile(profile: Profile): void {
@@ -379,22 +412,26 @@ function currentLetter(): string {
 
 async function copyText(text: string): Promise<void> {
   if (!text) {
-    toast("Спочатку розбери вакансію");
+    toast("Analyze a job first");
     return;
   }
   try {
     await navigator.clipboard.writeText(text);
-    toast("Скопійовано");
+    toast("Copied");
   } catch {
-    toast("Не вдалося скопіювати");
+    toast("Could not copy");
   }
 }
 
-function scoreClass(score: number | null): string {
-  if (score === null) return "";
-  if (score >= 75) return "good";
-  if (score < 50) return "low";
-  return "";
+function scoreCell(score: number | null): HTMLTableCellElement {
+  const item = cell(score === null ? "—" : `${score}%`);
+  if (score !== null) item.style.color = scoreColor(score);
+  return item;
+}
+
+function scoreColor(score: number): string {
+  const hue = Math.round((Math.min(100, Math.max(0, score)) / 100) * 120);
+  return `hsl(${hue} 68% 34%)`;
 }
 
 function cell(text: string): HTMLTableCellElement {

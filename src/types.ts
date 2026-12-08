@@ -27,12 +27,12 @@ export const emptyProfile: Profile = {
 };
 
 export const STATUSES = [
-  { id: "draft", label: "Чернетка" },
-  { id: "applied", label: "Подано" },
-  { id: "replied", label: "Відповідь" },
-  { id: "interview", label: "Інтерв'ю" },
-  { id: "offer", label: "Офер" },
-  { id: "rejected", label: "Відмова" },
+  { id: "draft", label: "Draft" },
+  { id: "applied", label: "Applied" },
+  { id: "replied", label: "Replied" },
+  { id: "interview", label: "Interview" },
+  { id: "offer", label: "Offer" },
+  { id: "rejected", label: "Rejected" },
 ] as const;
 
 export type Status = (typeof STATUSES)[number]["id"];
