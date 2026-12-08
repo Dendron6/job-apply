@@ -53,10 +53,8 @@ let cloudChain: Promise<void> = Promise.resolve();
 
 const skillInput = byId<HTMLInputElement>("skill-input");
 
-fillProfile(loadProfile());
 byId<HTMLInputElement>("gemini-key").value = loadGeminiKey();
 fillSkillList();
-renderApplications();
 wireEvents();
 installBookmark();
 applyIncomingJob();
@@ -809,12 +807,14 @@ async function startAccount(): Promise<void> {
   });
 }
 
+function showWorkspace(signedIn: boolean): void {
+  byId("gate").hidden = signedIn;
+  byId("workspace").hidden = !signedIn;
+}
+
 async function applySession(session: { user: { id: string; email?: string } } | null): Promise<void> {
-  const form = byId<HTMLFormElement>("sign-in-form");
-  const signedIn = byId("account-signed-in");
   if (!session) {
-    form.hidden = false;
-    signedIn.hidden = true;
+    showWorkspace(false);
     if (!accountUserId) return;
     accountUserId = null;
     window.clearTimeout(profileTimer);
@@ -828,8 +828,7 @@ async function applySession(session: { user: { id: string; email?: string } } | 
     toast("Signed out");
     return;
   }
-  form.hidden = true;
-  signedIn.hidden = false;
+  showWorkspace(true);
   byId("account-label").textContent = session.user.email ?? "Signed in";
   if (accountUserId === session.user.id) return;
   accountUserId = session.user.id;
@@ -842,6 +841,12 @@ async function loadAccount(userId: string): Promise<void> {
     remote = await fetchAccount(userId);
   } catch (error) {
     toast(cloudErrorMessage(error));
+    hydrating = true;
+    fillProfile(loadProfile());
+    applications = loadApplications();
+    saveApplications(applications);
+    renderApplications();
+    hydrating = false;
     return;
   }
   const localProfile = loadProfile();

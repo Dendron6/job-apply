@@ -7,6 +7,21 @@
   </head>
   <body>
     <div class="page">
+      <section id="gate" class="gate">
+        <div class="gate-card">
+          <p class="eyebrow">QA Automation</p>
+          <h1>Apply</h1>
+          <p class="lede">Sign in to open your resume and applications.</p>
+          <form id="sign-in-form" class="gate-form">
+            <label>Email <input id="account-email" type="email" autocomplete="username" /></label>
+            <label>Password <input id="account-password" type="password" autocomplete="current-password" /></label>
+            <button type="submit" id="sign-in" class="primary gate-submit">Sign in</button>
+            <button type="button" id="sign-up" class="text-button gate-secondary">Create account</button>
+          </form>
+        </div>
+      </section>
+
+      <div id="workspace" hidden>
       <header class="top">
         <div>
           <p class="eyebrow">QA Automation</p>
@@ -16,24 +31,13 @@
           </p>
         </div>
         <div class="top-actions">
+          <span id="account-label"></span>
+          <button type="button" id="sign-out" class="ghost">Sign out</button>
           <button type="button" id="export-data" class="ghost">Export</button>
           <button type="button" id="import-data" class="ghost">Import</button>
           <input id="import-file" type="file" accept="application/json" hidden />
         </div>
       </header>
-      <section id="account" class="account">
-        <form id="sign-in-form">
-          <input id="account-email" type="email" autocomplete="username" placeholder="Email" />
-          <input id="account-password" type="password" autocomplete="current-password" placeholder="Password" />
-          <button type="submit" id="sign-in" class="primary">Sign in</button>
-          <button type="button" id="sign-up" class="ghost">Create account</button>
-        </form>
-        <div id="account-signed-in" class="account-signed-in" hidden>
-          <span id="account-label"></span>
-          <button type="button" id="sign-out" class="ghost">Sign out</button>
-        </div>
-        <p class="note">Sign in to keep this profile, the application list, and resume PDFs in your account.</p>
-      </section>
 
       <main class="layout">
         <section class="panel">
@@ -147,6 +151,7 @@
           </table>
         </div>
       </section>
+      </div>
     </div>
     <div id="toast" role="status"></div>
     <script type="module" src="/src/main.ts"></script>

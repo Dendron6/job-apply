@@ -48,21 +48,53 @@ button { cursor: pointer; }
 
 .top, .panel-head { justify-content: space-between; align-items: flex-start; }
 
-.account { margin-top: 28px; }
-
-.account form, .account-signed-in {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  margin-top: 0;
+.page:has(> #gate:not([hidden])) {
+  padding: 0;
+  min-height: 100vh;
 }
 
-.account form input { width: 240px; }
+.gate {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+}
 
-.account form[hidden], .account-signed-in[hidden] { display: none; }
+.gate[hidden], #workspace[hidden] { display: none; }
 
-#account-label { color: var(--ink); font-size: 15px; font-weight: 400; }
+.gate-card {
+  width: min(100%, 400px);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 48px 40px 40px;
+}
+
+.gate-card h1 { font-size: 2.5rem; }
+
+.gate-card .lede {
+  max-width: none;
+  margin-top: 10px;
+  font-size: 15px;
+}
+
+.gate-form { margin-top: 32px; gap: 18px; }
+
+.gate-form input {
+  background: var(--bg);
+  padding: 13px 14px;
+}
+
+.gate-form input:focus { border-color: #0071e3; }
+
+.gate-submit {
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px 16px;
+}
+
+.gate-secondary { justify-self: center; }
+
+#account-label { color: var(--muted); font-size: 14px; font-weight: 400; align-self: center; }
 
 .profile-actions { display: flex; gap: 16px; align-items: center; }
 
@@ -301,5 +333,7 @@ td a { color: var(--link); }
   .layout, .split, .save-box { grid-template-columns: 1fr; display: grid; }
   .save-box { align-items: stretch; }
   h1 { font-size: 2.1rem; }
+  .gate-card { padding: 36px 24px 28px; }
+  .gate-card h1 { font-size: 2.25rem; }
   .top { display: grid; }
 }
