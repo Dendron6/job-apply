@@ -48,6 +48,22 @@ button { cursor: pointer; }
 
 .top, .panel-head { justify-content: space-between; align-items: flex-start; }
 
+.account { margin-top: 28px; }
+
+.account form, .account-signed-in {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 0;
+}
+
+.account form input { width: 240px; }
+
+.account form[hidden], .account-signed-in[hidden] { display: none; }
+
+#account-label { color: var(--ink); font-size: 15px; font-weight: 400; }
+
 .profile-actions { display: flex; gap: 16px; align-items: center; }
 
 .eyebrow {

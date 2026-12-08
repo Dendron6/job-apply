@@ -21,6 +21,19 @@
           <input id="import-file" type="file" accept="application/json" hidden />
         </div>
       </header>
+      <section id="account" class="account">
+        <form id="sign-in-form">
+          <input id="account-email" type="email" autocomplete="username" placeholder="Email" />
+          <input id="account-password" type="password" autocomplete="current-password" placeholder="Password" />
+          <button type="submit" id="sign-in" class="primary">Sign in</button>
+          <button type="button" id="sign-up" class="ghost">Create account</button>
+        </form>
+        <div id="account-signed-in" class="account-signed-in" hidden>
+          <span id="account-label"></span>
+          <button type="button" id="sign-out" class="ghost">Sign out</button>
+        </div>
+        <p class="note">Sign in to keep this profile, the application list, and resume PDFs in your account.</p>
+      </section>
 
       <main class="layout">
         <section class="panel">

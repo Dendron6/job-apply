@@ -1,3 +1,17 @@
+import {
+  cloudErrorMessage,
+  deleteCloudResume,
+  fetchAccount,
+  fetchCloudResume,
+  saveCloudApplications,
+  saveCloudProfile,
+  saveCloudResume,
+  signIn,
+  signOut,
+  signUp,
+} from "./account";
+import { isUuid } from "./account-data";
+import { supabase } from "./supabase";
 import { analyze, catalogLabels } from "./ats";
 import { bookmarkletHref, captureFromHash, fieldsFromCapture } from "./capture";
 import { exampleJob, exampleProfile } from "./example";
@@ -9,7 +23,7 @@ import { resumeFileName, resumePdf } from "./resume-pdf";
 import { profileFromResumeText, profileHasContent } from "./resume-profile";
 import { exportData, importData, loadApplications, loadProfile, saveApplications, saveProfile } from "./storage";
 import "./style.css";
-import { STATUSES, type Analysis, type Application, type Profile, type Status } from "./types";
+import { emptyProfile, STATUSES, type Analysis, type Application, type Profile, type Status } from "./types";
 
 const FIELD_IDS = [
   "fullName",
@@ -32,6 +46,10 @@ let saving = false;
 let tailoring = false;
 let tailorGeneration = 0;
 let tailoredDraft: TailorDraft | null = null;
+let accountUserId: string | null = null;
+let hydrating = false;
+let profileTimer = 0;
+let cloudChain: Promise<void> = Promise.resolve();
 
 const skillInput = byId<HTMLInputElement>("skill-input");
 
@@ -42,13 +60,14 @@ renderApplications();
 wireEvents();
 installBookmark();
 applyIncomingJob();
+void startAccount();
 
 function wireEvents(): void {
   byId<HTMLFormElement>("profile-form").addEventListener("submit", (event) => event.preventDefault());
   byId<HTMLFormElement>("job-form").addEventListener("submit", (event) => event.preventDefault());
   byId<HTMLFormElement>("profile-form").addEventListener("input", (event) => {
     if ((event.target as HTMLElement).id === "skill-input") return;
-    saveProfile(readProfile());
+    persistProfile();
     clearTailor();
   });
   skillInput.addEventListener("keydown", (event) => {
@@ -62,7 +81,7 @@ function wireEvents(): void {
   byId("use-example-profile").addEventListener("click", () => {
     if (!confirmReplace("Replace the current profile with the template?")) return;
     fillProfile(exampleProfile);
-    saveProfile(readProfile());
+    persistProfile();
     clearTailor();
   });
   byId("load-pdf").addEventListener("click", () => byId<HTMLInputElement>("pdf-file").click());
@@ -89,6 +108,16 @@ function wireEvents(): void {
   byId("copy-resume").addEventListener("click", () => copyText(currentResume()));
   byId("copy-letter").addEventListener("click", () => copyText(currentLetter()));
   byId("save-app").addEventListener("click", saveApplication);
+  byId<HTMLFormElement>("sign-in-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    void submitSignIn();
+  });
+  byId("sign-up").addEventListener("click", () => {
+    void submitSignUp();
+  });
+  byId("sign-out").addEventListener("click", () => {
+    void submitSignOut();
+  });
   byId("export-data").addEventListener("click", downloadBackup);
   byId("import-data").addEventListener("click", () => byId<HTMLInputElement>("import-file").click());
   byId<HTMLInputElement>("import-file").addEventListener("change", importBackup);
@@ -314,13 +343,14 @@ async function saveApplication(): Promise<void> {
         const bytes = await resumePdf(resumeProfile);
         application.resumeName = resumeFileName(resumeProfile, company, role);
         await putResume(application.id, application.resumeName, bytes);
+        if (accountUserId) await saveCloudResume(accountUserId, application.id, bytes);
       } catch {
         application.resumeName = "";
         toast("Application added, but the resume PDF could not be stored");
       }
     }
     applications = [application, ...applications];
-    saveApplications(applications);
+    persistApplications();
     renderApplications();
     if (!application.resumeName && profileHasContent(resumeProfile)) return;
     clearTailor();
@@ -382,8 +412,12 @@ function applicationRow(application: Application): HTMLTableRowElement {
   remove.textContent = "Remove";
   remove.addEventListener("click", () => {
     void deleteResume(application.id);
+    if (accountUserId) {
+      const userId = accountUserId;
+      enqueueCloud(() => deleteCloudResume(userId, application.id));
+    }
     applications = applications.filter((item) => item.id !== application.id);
-    saveApplications(applications);
+    persistApplications();
     renderApplications();
   });
   actionCell.append(remove);
@@ -415,8 +449,16 @@ async function downloadResume(application: Application): Promise<void> {
   } catch {
     blob = null;
   }
+  if (!blob && accountUserId) {
+    try {
+      blob = await fetchCloudResume(accountUserId, application.id);
+      if (blob) await putResume(application.id, application.resumeName || "resume.pdf", new Uint8Array(await blob.arrayBuffer()));
+    } catch {
+      blob = null;
+    }
+  }
   if (!blob) {
-    toast("This resume PDF is no longer in the browser");
+    toast("This resume PDF is no longer available");
     return;
   }
   const link = document.createElement("a");
@@ -445,7 +487,7 @@ function companyCell(application: Application): HTMLTableCellElement {
 
 function updateApplication(id: string, patch: Partial<Application>): void {
   applications = applications.map((item) => (item.id === id ? { ...item, ...patch } : item));
-  saveApplications(applications);
+  persistApplications();
 }
 
 async function downloadBackup(): Promise<void> {
@@ -505,11 +547,23 @@ async function importBackup(): Promise<void> {
   }
   const kept = new Set(restored);
   fillProfile(backup.profile);
-  saveProfile(readProfile());
   applications = backup.applications.map((application) =>
     resumesStored && application.resumeName && !kept.has(application.id) ? { ...application, resumeName: "" } : application,
   );
-  saveApplications(applications);
+  persistProfile();
+  persistApplications();
+  if (accountUserId) {
+    const userId = accountUserId;
+    const snapshot = applications;
+    enqueueCloud(async () => {
+      for (const application of snapshot) {
+        if (!application.resumeName) continue;
+        const file = await getResume(application.id);
+        if (!file) continue;
+        await saveCloudResume(userId, application.id, new Uint8Array(await file.arrayBuffer()));
+      }
+    });
+  }
   renderApplications();
   toast(resumesStored ? "Data imported" : "List imported, but resume PDFs could not be stored");
 }
@@ -535,7 +589,7 @@ async function loadProfileFromPdf(file: File): Promise<void> {
   }
   if (!confirmReplace("Replace the current profile with this PDF?")) return;
   fillProfile(profile);
-  saveProfile(readProfile());
+  persistProfile();
   clearTailor();
   toast("Profile loaded from PDF");
 }
@@ -575,7 +629,7 @@ function renderSkills(): void {
     chip.addEventListener("click", () => {
       skills = skills.filter((item) => item !== skill);
       renderSkills();
-      saveProfile(readProfile());
+      persistProfile();
       clearTailor();
     });
     box.append(chip);
@@ -605,7 +659,7 @@ function addSkills(values: string[]): void {
   }
   if (!changed) return;
   renderSkills();
-  saveProfile(readProfile());
+  persistProfile();
   clearTailor();
 }
 
@@ -694,4 +748,188 @@ function byId<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
   if (!node) throw new Error(`Missing #${id}`);
   return node as T;
+}
+
+function persistProfile(): void {
+  saveProfile(readProfile());
+  if (hydrating || !accountUserId) return;
+  const userId = accountUserId;
+  window.clearTimeout(profileTimer);
+  profileTimer = window.setTimeout(() => {
+    enqueueCloud(() => saveCloudProfile(userId, readProfile()));
+  }, 400);
+}
+
+function persistApplications(): void {
+  const userId = accountUserId;
+  const previousIds = applications.map((item) => item.id).join("\n");
+  void (async () => {
+    if (!hydrating) applications = await normalizeApplicationIds(applications);
+    saveApplications(applications);
+    if (applications.map((item) => item.id).join("\n") !== previousIds) renderApplications();
+    if (hydrating || !userId) return;
+    const snapshot = applications;
+    enqueueCloud(() => saveCloudApplications(userId, snapshot));
+  })();
+}
+
+async function normalizeApplicationIds(list: Application[]): Promise<Application[]> {
+  const next: Application[] = [];
+  for (const application of list) {
+    if (isUuid(application.id)) {
+      next.push(application);
+      continue;
+    }
+    const id = crypto.randomUUID();
+    const blob = await getResume(application.id).catch(() => null);
+    if (blob) {
+      await putResume(id, application.resumeName || "resume.pdf", new Uint8Array(await blob.arrayBuffer()));
+      await deleteResume(application.id);
+    }
+    next.push({ ...application, id });
+  }
+  return next;
+}
+
+function enqueueCloud(task: () => Promise<void>): void {
+  cloudChain = cloudChain.then(async () => {
+    try {
+      await task();
+    } catch (error) {
+      toast(cloudErrorMessage(error));
+    }
+  });
+}
+
+async function startAccount(): Promise<void> {
+  const { data } = await supabase.auth.getSession();
+  await applySession(data.session);
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_IN" || event === "SIGNED_OUT") void applySession(session);
+  });
+}
+
+async function applySession(session: { user: { id: string; email?: string } } | null): Promise<void> {
+  const form = byId<HTMLFormElement>("sign-in-form");
+  const signedIn = byId("account-signed-in");
+  if (!session) {
+    form.hidden = false;
+    signedIn.hidden = true;
+    if (!accountUserId) return;
+    accountUserId = null;
+    window.clearTimeout(profileTimer);
+    hydrating = true;
+    fillProfile(emptyProfile);
+    saveProfile(emptyProfile);
+    applications = [];
+    saveApplications(applications);
+    renderApplications();
+    hydrating = false;
+    toast("Signed out");
+    return;
+  }
+  form.hidden = true;
+  signedIn.hidden = false;
+  byId("account-label").textContent = session.user.email ?? "Signed in";
+  if (accountUserId === session.user.id) return;
+  accountUserId = session.user.id;
+  await loadAccount(session.user.id);
+}
+
+async function loadAccount(userId: string): Promise<void> {
+  let remote: Awaited<ReturnType<typeof fetchAccount>>;
+  try {
+    remote = await fetchAccount(userId);
+  } catch (error) {
+    toast(cloudErrorMessage(error));
+    return;
+  }
+  const localProfile = loadProfile();
+  const localApplications = loadApplications();
+  const remoteEmpty = !profileHasContent(remote.profile) && remote.applications.length === 0;
+  const localHas = profileHasContent(localProfile) || localApplications.length > 0;
+  if (remoteEmpty && localHas) {
+    const copy = confirm("This account is empty. Copy the resume and applications from this browser into the account?");
+    if (!copy) {
+      toast("Signed in. This account is empty.");
+      return;
+    }
+    hydrating = true;
+    applications = await normalizeApplicationIds(localApplications);
+    saveApplications(applications);
+    renderApplications();
+    hydrating = false;
+    try {
+      await saveCloudProfile(userId, localProfile);
+      await saveCloudApplications(userId, applications);
+      for (const application of applications) {
+        if (!application.resumeName) continue;
+        const file = await getResume(application.id);
+        if (!file) continue;
+        await saveCloudResume(userId, application.id, new Uint8Array(await file.arrayBuffer()));
+      }
+      toast("Copied this browser's data into the account");
+    } catch (error) {
+      toast(cloudErrorMessage(error));
+    }
+    return;
+  }
+  hydrating = true;
+  fillProfile(remote.profile);
+  saveProfile(remote.profile);
+  applications = remote.applications;
+  saveApplications(applications);
+  renderApplications();
+  hydrating = false;
+  toast("Signed in");
+}
+
+async function submitSignIn(): Promise<void> {
+  const credentials = accountCredentials();
+  if (!credentials) return;
+  try {
+    await signIn(credentials.email, credentials.password);
+  } catch (error) {
+    toast(error instanceof Error ? error.message : "Could not sign in");
+  }
+}
+
+async function submitSignUp(): Promise<void> {
+  const credentials = accountCredentials();
+  if (!credentials) return;
+  try {
+    const result = await signUp(credentials.email, credentials.password, currentPageUrl());
+    if (result === "confirm") toast("Check your email to confirm the account, then sign in.");
+  } catch (error) {
+    toast(error instanceof Error ? error.message : "Could not create the account");
+  }
+}
+
+async function submitSignOut(): Promise<void> {
+  try {
+    await signOut();
+  } catch (error) {
+    toast(error instanceof Error ? error.message : "Could not sign out");
+  }
+}
+
+function accountCredentials(): { email: string; password: string } | null {
+  const email = byId<HTMLInputElement>("account-email").value.trim();
+  const password = byId<HTMLInputElement>("account-password").value;
+  if (!email || !password) {
+    toast("Enter an email and password");
+    return null;
+  }
+  if (password.length < 6) {
+    toast("Use at least 6 characters in the password");
+    return null;
+  }
+  return { email, password };
+}
+
+function currentPageUrl(): string {
+  const url = new URL(window.location.href);
+  url.hash = "";
+  url.search = "";
+  return url.toString();
 }
