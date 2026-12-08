@@ -213,6 +213,8 @@ input:focus, textarea:focus, select:focus {
 
 .note { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
 
+#send-bookmark { color: var(--link); }
+
 .save-box { align-items: end; }
 .save-box .grow { flex: 1; }
 

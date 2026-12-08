@@ -1,4 +1,5 @@
 import { analyze, catalogLabels } from "./ats";
+import { bookmarkletHref, captureFromHash, fieldsFromCapture } from "./capture";
 import { exampleJob, exampleProfile } from "./example";
 import { textFromPdf } from "./pdf-text";
 import { coverLetter, resumeText, tailoredHeadline } from "./resume";
@@ -31,6 +32,8 @@ fillProfile(loadProfile());
 fillSkillList();
 renderApplications();
 wireEvents();
+installBookmark();
+applyIncomingJob();
 
 function wireEvents(): void {
   byId<HTMLFormElement>("profile-form").addEventListener("submit", (event) => event.preventDefault());
@@ -76,6 +79,29 @@ function wireEvents(): void {
       runAnalysis();
     }
   });
+}
+
+function installBookmark(): void {
+  const link = byId<HTMLAnchorElement>("send-bookmark");
+  link.href = bookmarkletHref(location.href);
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    toast("Drag this link to the bookmarks bar, then open a job page and click it");
+  });
+}
+
+function applyIncomingJob(): void {
+  const capture = captureFromHash(location.hash);
+  if (!capture) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  const fields = fieldsFromCapture(capture);
+  if (!fields.text && !fields.url) return;
+  if (fields.company) byId<HTMLInputElement>("company").value = fields.company;
+  if (fields.role) byId<HTMLInputElement>("role").value = fields.role;
+  if (fields.url) byId<HTMLInputElement>("url").value = fields.url;
+  if (fields.text) byId<HTMLTextAreaElement>("jd").value = fields.text;
+  if (fields.text) runAnalysis();
+  toast("Job loaded from the page");
 }
 
 function runAnalysis(): void {
