@@ -557,7 +557,57 @@ input:focus, textarea:focus, select:focus {
 
 .empty { margin: 24px 0 0; color: var(--muted); }
 
+.tracker-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.tracker-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px 16px;
+}
+
+.tracker-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.tracker-control select {
+  width: auto;
+  min-width: 132px;
+  padding: 8px 36px 8px 12px;
+  background-color: var(--field);
+}
+
+.tracker-tools[hidden],
+#app-filter-empty[hidden],
+.pager[hidden],
+.pager-nav[hidden] { display: none; }
+
 .table-wrap { overflow-x: auto; margin-top: 24px; }
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.pager-summary { margin: 0; color: var(--muted); font-size: 14px; }
+
+.pager-nav { display: flex; gap: 8px; }
+
+.pager-nav button:disabled { opacity: 0.4; }
 
 table { width: 100%; border-collapse: collapse; min-width: 860px; }
 

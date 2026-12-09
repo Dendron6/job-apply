@@ -26,6 +26,7 @@ import { resumeFileName, resumePdf } from "./resume-pdf";
 import { addedParts, type DiffPart } from "./resume-diff";
 import { scoreColor } from "./score-color";
 import { profileFromResumeText, profileHasContent } from "./resume-profile";
+import { applicationPage, listOrder, orderedApplications, pageChoice, statusFilter, type ListOrder, type PageChoice, type StatusFilter } from "./list-page";
 import { exportData, importData, loadApplications, loadProfile, saveApplications, saveProfile } from "./storage";
 import "./style.css";
 import { setThemeChoiceEnabled, startTheme } from "./theme";
@@ -44,8 +45,16 @@ const FIELD_IDS = [
   "education",
 ] as const;
 
+const PAGE_SIZE_KEY = "job-apply.page-size.v1";
+const STATUS_FILTER_KEY = "job-apply.status-filter.v1";
+const LIST_ORDER_KEY = "job-apply.list-order.v1";
+
 let skills: string[] = [];
 let applications = loadApplications();
+let pageChoiceValue: PageChoice = storedPageChoice();
+let statusFilterValue: StatusFilter = storedStatusFilter();
+let listOrderValue: ListOrder = storedListOrder();
+let pageIndex = 0;
 let lastAnalysis: Analysis | null = null;
 let toastTimer = 0;
 let saving = false;
@@ -123,6 +132,32 @@ function wireEvents(): void {
   byId("copy-resume").addEventListener("click", () => copyText(currentResume()));
   byId("copy-letter").addEventListener("click", () => copyText(currentLetter()));
   byId("save-app").addEventListener("click", saveApplication);
+  byId<HTMLSelectElement>("status-filter").addEventListener("change", () => {
+    statusFilterValue = statusFilter(byId<HTMLSelectElement>("status-filter").value);
+    pageIndex = 0;
+    storeChoice(STATUS_FILTER_KEY, statusFilterValue);
+    renderApplications();
+  });
+  byId<HTMLSelectElement>("list-order").addEventListener("change", () => {
+    listOrderValue = listOrder(byId<HTMLSelectElement>("list-order").value);
+    pageIndex = 0;
+    storeChoice(LIST_ORDER_KEY, listOrderValue);
+    renderApplications();
+  });
+  byId<HTMLSelectElement>("page-size").addEventListener("change", () => {
+    pageChoiceValue = pageChoice(byId<HTMLSelectElement>("page-size").value);
+    pageIndex = 0;
+    storeChoice(PAGE_SIZE_KEY, pageChoiceValue);
+    renderApplications();
+  });
+  byId("page-prev").addEventListener("click", () => {
+    pageIndex -= 1;
+    renderApplications();
+  });
+  byId("page-next").addEventListener("click", () => {
+    pageIndex += 1;
+    renderApplications();
+  });
   byId<HTMLFormElement>("sign-in-form").addEventListener("submit", (event) => {
     event.preventDefault();
     if (gateMode === "sign-up") void submitSignUp();
@@ -658,6 +693,7 @@ async function saveApplication(): Promise<void> {
     }
     applications = [application, ...applications];
     persistApplications();
+    pageIndex = 0;
     renderApplications();
     if (application.resumeName || !profileHasContent(resumeProfile)) {
       clearTailor();
@@ -682,11 +718,64 @@ async function saveApplication(): Promise<void> {
 function renderApplications(): void {
   const body = byId<HTMLTableSectionElement>("app-body");
   const empty = applications.length === 0;
+  const listed = orderedApplications(applications, statusFilterValue, listOrderValue);
+  const filteredEmpty = !empty && listed.length === 0;
   byId("app-empty").hidden = !empty;
+  byId("app-filter-empty").hidden = !filteredEmpty;
   const wrap = body.closest(".table-wrap");
-  if (wrap instanceof HTMLElement) wrap.hidden = empty;
+  if (wrap instanceof HTMLElement) wrap.hidden = empty || filteredEmpty;
+  byId("tracker-tools").hidden = empty;
+  byId("pager").hidden = empty || filteredEmpty;
+
+  const page = applicationPage(listed, pageChoiceValue, pageIndex);
+  pageIndex = page.pageIndex;
   body.replaceChildren();
-  for (const application of applications) body.append(applicationRow(application));
+  for (const application of page.items) body.append(applicationRow(application));
+
+  byId<HTMLSelectElement>("status-filter").value = statusFilterValue;
+  byId<HTMLSelectElement>("list-order").value = listOrderValue;
+  byId<HTMLSelectElement>("page-size").value = pageChoiceValue;
+  byId("pager-summary").textContent = pageRange(page.from, page.to, listed.length);
+  byId("pager-nav").hidden = page.pages < 2;
+  byId<HTMLButtonElement>("page-prev").disabled = page.pageIndex === 0;
+  byId<HTMLButtonElement>("page-next").disabled = page.pageIndex >= page.pages - 1;
+}
+
+function pageRange(from: number, to: number, total: number): string {
+  if (total === 0) return "";
+  return from === to ? `${from} of ${total}` : `${from}–${to} of ${total}`;
+}
+
+function storedPageChoice(): PageChoice {
+  try {
+    return pageChoice(localStorage.getItem(PAGE_SIZE_KEY));
+  } catch {
+    return "10";
+  }
+}
+
+function storedStatusFilter(): StatusFilter {
+  try {
+    return statusFilter(localStorage.getItem(STATUS_FILTER_KEY));
+  } catch {
+    return "all";
+  }
+}
+
+function storedListOrder(): ListOrder {
+  try {
+    return listOrder(localStorage.getItem(LIST_ORDER_KEY));
+  } catch {
+    return "newest";
+  }
+}
+
+function storeChoice(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* the choice still applies until the page is closed */
+  }
 }
 
 function applicationRow(application: Application): HTMLTableRowElement {
@@ -708,6 +797,7 @@ function applicationRow(application: Application): HTMLTableRowElement {
   }
   select.addEventListener("change", () => {
     updateApplication(application.id, { status: select.value as Status });
+    renderApplications();
   });
   statusCell.append(select);
   row.append(statusCell);
