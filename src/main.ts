@@ -14,7 +14,6 @@ import { isUuid } from "./account-data";
 import { supabase } from "./supabase";
 import { analyze, catalogLabels } from "./ats";
 import { bookmarkletHref, captureFromHash, fieldsFromCapture } from "./capture";
-import { exampleJob, exampleProfile } from "./example";
 import { loadGeminiKey, saveGeminiKey, tailorResume, TailorError, type TailorDraft } from "./gemini";
 import { textFromPdf } from "./pdf-text";
 import { coverLetter, resumeText, tailoredHeadline } from "./resume";
@@ -76,22 +75,12 @@ function wireEvents(): void {
   skillInput.addEventListener("input", () => {
     if (skillInput.value.includes(",")) commitSkillInput(false);
   });
-  byId("use-example-profile").addEventListener("click", () => {
-    if (!confirmReplace("Replace the current profile with the template?")) return;
-    fillProfile(exampleProfile);
-    persistProfile();
-    clearTailor();
-  });
   byId("load-pdf").addEventListener("click", () => byId<HTMLInputElement>("pdf-file").click());
   byId<HTMLInputElement>("pdf-file").addEventListener("change", () => {
     const input = byId<HTMLInputElement>("pdf-file");
     const file = input.files?.[0];
     input.value = "";
     if (file) void loadProfileFromPdf(file);
-  });
-  byId("use-example-job").addEventListener("click", () => {
-    byId<HTMLTextAreaElement>("jd").value = exampleJob;
-    clearTailor();
   });
   byId<HTMLTextAreaElement>("jd").addEventListener("input", clearTailor);
   byId<HTMLInputElement>("gemini-key").addEventListener("input", () => {
