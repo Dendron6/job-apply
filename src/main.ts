@@ -61,6 +61,7 @@ let accountMetadata: Record<string, unknown> | undefined;
 let gateMode: "sign-in" | "sign-up" | "forgot" | "reset" = "sign-in";
 let choosingPassword = false;
 let gateBusy = false;
+let entering = false;
 let hydrating = false;
 let profileTimer = 0;
 let cloudChain: Promise<void> = Promise.resolve();
@@ -72,6 +73,7 @@ const BOOKMARK_HINT = "Drag this up to the bookmarks bar. On a job page, click i
 const BOOKMARK_HINT_DONE = "Now click it on an open job page.";
 
 startTheme();
+startGateField();
 byId<HTMLInputElement>("gemini-key").value = loadGeminiKey();
 fillSkillList();
 wireEvents();
@@ -248,7 +250,7 @@ function scoreOpenJob(): void {
 }
 
 async function runAnalysis(): Promise<void> {
-  if (action === "tailor" || action === "save") return;
+  if (action === "tailor" || action === "save" || entering) return;
   const generation = ++analyzeGeneration;
   action = "analyze";
   try {
@@ -1113,14 +1115,22 @@ async function startAccount(): Promise<void> {
   choosingPassword = recoveryLink();
   const { data } = await supabase.auth.getSession();
   if (choosingPassword) setGateMode("reset");
-  else await applySession(data.session);
+  else if (data.session && arrivalLink()) {
+    try {
+      await presentEntry(async () => {
+        await applySession(data.session);
+      });
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not sign in");
+    }
+  } else await applySession(data.session);
   supabase.auth.onAuthStateChange((event, session) => {
     if (event === "PASSWORD_RECOVERY") {
       choosingPassword = true;
       setGateMode("reset");
       return;
     }
-    if (choosingPassword) return;
+    if (choosingPassword || entering) return;
     if (event === "SIGNED_IN" || event === "SIGNED_OUT") void applySession(session);
   });
 }
@@ -1284,9 +1294,13 @@ async function loadAccount(userId: string): Promise<void> {
 
 async function submitSignIn(): Promise<void> {
   const credentials = accountCredentials();
-  if (!credentials) return;
+  if (!credentials || entering) return;
   try {
-    await signIn(credentials.email, credentials.password);
+    await presentEntry(async () => {
+      await signIn(credentials.email, credentials.password);
+      const { data } = await supabase.auth.getSession();
+      await applySession(data.session);
+    });
   } catch (error) {
     toast(error instanceof Error ? error.message : "Could not sign in");
   }
@@ -1301,12 +1315,18 @@ async function submitSignUp(): Promise<void> {
     toast("Enter your first and last name");
     return;
   }
+  if (entering) return;
   try {
-    const result = await signUp(credentials.email, credentials.password, currentPageUrl(), { firstName, lastName });
-    if (result === "confirm") {
-      setGateMode("sign-in");
-      toast("Check your email to confirm the account, then sign in.");
-    }
+    await presentEntry(async () => {
+      const result = await signUp(credentials.email, credentials.password, currentPageUrl(), { firstName, lastName });
+      if (result === "confirm") {
+        setGateMode("sign-in");
+        toast("Check your email to confirm the account, then sign in.");
+        return;
+      }
+      const { data } = await supabase.auth.getSession();
+      await applySession(data.session);
+    }, "Creating account", "Wait until this finishes.");
   } catch (error) {
     toast(error instanceof Error ? error.message : "Could not create the account");
   }
@@ -1362,18 +1382,18 @@ async function submitNewPassword(): Promise<void> {
     toast("Those passwords don't match");
     return;
   }
-  gateBusy = true;
+  if (entering) return;
   try {
-    await updatePassword(password);
-    choosingPassword = false;
-    setGateMode("sign-in");
-    const { data } = await supabase.auth.getSession();
-    await applySession(data.session);
+    await presentEntry(async () => {
+      await updatePassword(password);
+      choosingPassword = false;
+      setGateMode("sign-in");
+      const { data } = await supabase.auth.getSession();
+      await applySession(data.session);
+    });
     toast("Password updated");
   } catch (error) {
     toast(error instanceof Error ? error.message : "Could not update the password");
-  } finally {
-    gateBusy = false;
   }
 }
 
@@ -1390,6 +1410,102 @@ function recoveryLink(): boolean {
   const hash = new URLSearchParams(location.hash.startsWith("#") ? location.hash.slice(1) : location.hash);
   if (hash.get("type") === "recovery") return true;
   return new URLSearchParams(location.search).get("type") === "recovery";
+}
+
+function arrivalLink(): boolean {
+  const hash = new URLSearchParams(location.hash.startsWith("#") ? location.hash.slice(1) : location.hash);
+  const type = hash.get("type") ?? new URLSearchParams(location.search).get("type");
+  return type === "magiclink" || type === "signup" || type === "invite" || hash.has("access_token");
+}
+
+async function presentEntry(work: () => Promise<void>, title = "Signing in", note = "Opening your resume."): Promise<void> {
+  if (entering) return;
+  entering = true;
+  const started = performance.now();
+  showAction(title, note);
+  try {
+    await work();
+    if (!byId("workspace").hidden) {
+      const remaining = ACTION_HOLD_MS - (performance.now() - started);
+      if (remaining > 0) await wait(remaining);
+    }
+  } finally {
+    entering = false;
+    hideAction();
+    if (!byId("workspace").hidden) scoreOpenJob();
+  }
+}
+
+function startGateField(): void {
+  const canvas = byId<HTMLCanvasElement>("gate-field");
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motes = Array.from({ length: 16 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    r: 0.14 + Math.random() * 0.2,
+    vx: (Math.random() - 0.5) * 0.05,
+    vy: (Math.random() - 0.5) * 0.04,
+    phase: Math.random() * Math.PI * 2,
+    warm: Math.random() > 0.62,
+  }));
+
+  const draw = (now: number, dt: number) => {
+    if (byId("gate").hidden) return;
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.round(rect.width);
+    const height = Math.round(rect.height);
+    if (width < 2 || height < 2) return;
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const styles = getComputedStyle(document.documentElement);
+    const bg = styles.getPropertyValue("--bg").trim();
+    const glow = styles.getPropertyValue("--ink").trim();
+    const primary = styles.getPropertyValue("--primary").trim();
+    context.clearRect(0, 0, width, height);
+    context.fillStyle = bg;
+    context.fillRect(0, 0, width, height);
+    const seconds = now / 1000;
+    for (const mote of motes) {
+      if (!reduce) {
+        mote.x += mote.vx * dt;
+        mote.y += mote.vy * dt;
+        if (mote.x < -0.25 || mote.x > 1.25) mote.vx *= -1;
+        if (mote.y < -0.25 || mote.y > 1.25) mote.vy *= -1;
+      }
+      const sway = reduce ? 0 : 0.035;
+      const x = (mote.x + Math.sin(seconds * 0.35 + mote.phase) * sway) * width;
+      const y = (mote.y + Math.cos(seconds * 0.28 + mote.phase) * sway) * height;
+      const radius = mote.r * Math.min(width, height);
+      const gradient = context.createRadialGradient(x, y, 0, x, y, radius);
+      gradient.addColorStop(0, mote.warm ? primary : glow);
+      gradient.addColorStop(1, "transparent");
+      context.globalAlpha = mote.warm ? 0.75 : 0.42;
+      context.fillStyle = gradient;
+      context.beginPath();
+      context.arc(x, y, radius, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.globalAlpha = 1;
+  };
+
+  let last = performance.now();
+  const loop = (now: number) => {
+    window.requestAnimationFrame(loop);
+    if (document.hidden || byId("gate").hidden) {
+      last = now;
+      return;
+    }
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (reduce) return;
+    draw(now, dt);
+  };
+  draw(performance.now(), 0);
+  if (!reduce) window.requestAnimationFrame(loop);
 }
 
 function accountCredentials(): { email: string; password: string } | null {
