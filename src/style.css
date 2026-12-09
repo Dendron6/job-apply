@@ -69,6 +69,7 @@ button { cursor: pointer; }
 }
 
 .page {
+  position: relative;
   width: 100%;
   padding: 40px 48px 80px;
 }
@@ -119,18 +120,68 @@ button { cursor: pointer; }
 
 .gate-form input:focus { border-color: var(--focus); }
 
-.gate-tools { display: flex; justify-content: flex-end; margin-bottom: 20px; }
-
-.theme-toggle {
-  border: 1px solid var(--line);
-  border-radius: 0;
-  background: var(--control);
-  color: var(--ink);
-  padding: 6px 10px;
-  font-size: 13px;
+.settings {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 20;
 }
 
-.theme-toggle:hover { background: var(--soft); }
+.page:has(> #workspace:not([hidden])) .settings {
+  position: absolute;
+  top: 40px;
+  right: 48px;
+}
+
+#workspace .top { padding-right: 140px; }
+
+.settings-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(360px, calc(100vw - 40px));
+  display: grid;
+  gap: 22px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 24px;
+}
+
+.settings-panel[hidden] { display: none; }
+
+.settings-block { display: grid; gap: 12px; }
+
+.settings-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.theme-choices { display: grid; grid-template-columns: repeat(3, 1fr); }
+
+.theme-choices button {
+  border: 1px solid var(--line);
+  background: var(--control);
+  color: var(--ink);
+  padding: 8px 10px;
+}
+
+.theme-choices button + button { margin-left: -1px; }
+
+.theme-choices button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+  position: relative;
+}
+
+.page:has(> #gate:not([hidden])) #settings-account { display: none; }
+
+#account-label:empty { display: none; }
+
+#settings-account > .ghost { justify-self: start; }
 
 .gate-submit {
   width: 100%;
@@ -140,7 +191,7 @@ button { cursor: pointer; }
 
 .gate-secondary { justify-self: center; }
 
-#account-label { color: var(--muted); font-size: 14px; font-weight: 400; align-self: center; }
+#account-label { margin: 0; color: var(--muted); font-size: 14px; font-weight: 400; }
 
 .profile-actions { display: flex; gap: 16px; align-items: center; }
 
@@ -370,6 +421,9 @@ td a { color: var(--link); }
   .layout, .split, .save-box { grid-template-columns: 1fr; display: grid; }
   .save-box { align-items: stretch; }
   h1 { font-size: 2.1rem; }
+  .settings { top: 16px; right: 16px; }
+  .page:has(> #workspace:not([hidden])) .settings { top: 28px; right: 20px; }
+  #workspace .top { padding-right: 128px; }
   .gate-card { padding: 36px 24px 28px; }
   .gate-card h1 { font-size: 2.25rem; }
   .top { display: grid; }

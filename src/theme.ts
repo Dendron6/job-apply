@@ -25,12 +25,6 @@ export function cycleThemeChoice(choice: ThemeChoice): ThemeChoice {
   return "auto";
 }
 
-export function themeChoiceLabel(choice: ThemeChoice): string {
-  if (choice === "light") return "Light";
-  if (choice === "dark") return "Dark";
-  return "Auto";
-}
-
 export function msUntilThemeChange(now: Date): number {
   const next = new Date(now);
   const hour = now.getHours();
@@ -52,12 +46,8 @@ export function startTheme(): void {
     const choice = readChoice();
     const theme = resolveTheme(choice, media.matches, new Date().getHours());
     document.documentElement.dataset.theme = theme;
-    for (const button of document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]")) {
-      const label = themeChoiceLabel(choice);
-      button.textContent = label;
-      button.setAttribute("aria-label", `Appearance: ${label}`);
-      button.title =
-        choice === "auto" ? "Dark when the browser is dark, or from 7pm to 7am" : `Appearance is ${label}`;
+    for (const button of document.querySelectorAll<HTMLButtonElement>("[data-theme-choice]")) {
+      button.setAttribute("aria-pressed", button.dataset.themeChoice === choice ? "true" : "false");
     }
     window.clearTimeout(timer);
     timer = choice === "auto" ? window.setTimeout(apply, msUntilThemeChange(new Date())) : 0;
@@ -65,9 +55,12 @@ export function startTheme(): void {
   media.addEventListener("change", apply);
   document.addEventListener("click", (event) => {
     const target = event.target;
-    if (!(target instanceof Element) || !target.closest("[data-theme-toggle]")) return;
+    if (!(target instanceof Element)) return;
+    const choiceButton = target.closest<HTMLElement>("[data-theme-choice]");
+    const next = choiceButton?.dataset.themeChoice;
+    if (next !== "auto" && next !== "light" && next !== "dark") return;
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, cycleThemeChoice(readChoice()));
+      localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {
       return;
     }

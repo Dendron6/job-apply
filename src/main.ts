@@ -105,17 +105,42 @@ function wireEvents(): void {
     void submitSignUp();
   });
   byId("sign-out").addEventListener("click", () => {
+    closeSettings();
     void submitSignOut();
   });
+  wireSettings();
   byId("export-data").addEventListener("click", downloadBackup);
   byId("import-data").addEventListener("click", () => byId<HTMLInputElement>("import-file").click());
   byId<HTMLInputElement>("import-file").addEventListener("change", importBackup);
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeSettings();
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
       runAnalysis();
     }
   });
+  document.addEventListener("click", (event) => {
+    const panel = byId("settings-panel");
+    if (panel.hidden) return;
+    const target = event.target;
+    if (!(target instanceof Node)) return;
+    if (panel.contains(target) || byId("open-settings").contains(target)) return;
+    closeSettings();
+  });
+}
+
+function wireSettings(): void {
+  byId("open-settings").addEventListener("click", () => {
+    const panel = byId("settings-panel");
+    const open = panel.hidden;
+    panel.hidden = !open;
+    byId("open-settings").setAttribute("aria-expanded", String(open));
+  });
+}
+
+function closeSettings(): void {
+  byId("settings-panel").hidden = true;
+  byId("open-settings").setAttribute("aria-expanded", "false");
 }
 
 function installBookmark(): void {
