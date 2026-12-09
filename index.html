@@ -140,14 +140,6 @@
               <button type="button" id="tailor" class="ghost">Tailor resume</button>
               <span class="hint">Ctrl+Enter</span>
             </div>
-            <div id="tailor-preview" hidden>
-              <p class="group-title">Tailored resume</p>
-              <p id="tailor-warning" class="warning" hidden></p>
-              <pre id="tailor-text"></pre>
-              <div class="row-actions">
-                <button type="button" id="discard-tailor" class="ghost">Discard</button>
-              </div>
-            </div>
             <div id="result" hidden>
               <div id="result-body"></div>
               <div class="row-actions">
@@ -200,6 +192,27 @@
       </div>
     </div>
     <div id="toast" role="status"></div>
+    <div id="tailor-review" class="review-layer" hidden>
+      <div class="review-backdrop"></div>
+      <div class="review-window" role="dialog" aria-modal="true" aria-labelledby="review-title">
+        <div class="review-head">
+          <div>
+            <h2 id="review-title">Tailored resume</h2>
+            <p class="review-legend">Highlighted text was added.</p>
+          </div>
+          <div class="review-scores">
+            <p><span id="review-original-score" class="review-score">—</span><span class="review-score-label">Original</span></p>
+            <p><span id="review-tailored-score" class="review-score">—</span><span class="review-score-label">Tailored</span></p>
+          </div>
+        </div>
+        <p id="review-warning" class="warning" hidden></p>
+        <article id="review-resume" class="resume-sheet"></article>
+        <div class="review-actions">
+          <button type="button" id="reject-tailor" class="ghost">Reject</button>
+          <button type="button" id="accept-tailor" class="primary">Accept</button>
+        </div>
+      </div>
+    </div>
     <div id="tailor-overlay" class="tailor-overlay" hidden role="status" aria-live="polite">
       <div class="tailor-status">
         <span class="spinner" aria-hidden="true"></span>

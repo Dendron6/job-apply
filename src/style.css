@@ -483,24 +483,6 @@ input:focus, textarea:focus, select:focus {
 
 #gemini-key-link { color: var(--link); }
 
-.tailor-preview {
-  display: grid;
-  gap: 8px;
-  border: 1px solid var(--line);
-  background: var(--field);
-  padding: 16px;
-}
-
-.tailor-preview[hidden] { display: none; }
-
-.tailor-preview pre {
-  margin: 0;
-  max-height: 320px;
-  overflow: auto;
-  white-space: pre-wrap;
-  font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-
 .warning { margin: 0; color: var(--clay); }
 
 .save-box { align-items: end; }
@@ -546,7 +528,119 @@ td a { color: var(--link); }
 
 #toast.show { opacity: 1; transform: none; }
 
-html.is-tailoring { overflow: hidden; }
+html.is-tailoring, html.is-reviewing { overflow: hidden; }
+
+.review-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.review-layer[hidden] { display: none; }
+
+.review-backdrop {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.review-window {
+  position: relative;
+  z-index: 1;
+  width: min(760px, 100%);
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 28px;
+}
+
+.review-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+}
+
+.review-head h2 { font-size: 1.75rem; }
+
+.review-legend { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+
+.review-scores { display: flex; gap: 22px; }
+
+.review-scores p { margin: 0; text-align: right; }
+
+.review-score {
+  display: block;
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.review-score-label {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.review-actions { display: flex; justify-content: flex-end; gap: 12px; }
+
+.resume-sheet {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 28px 32px 32px;
+}
+
+.resume-name {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.resume-contact { margin: 6px 0 0; color: var(--muted); }
+
+.resume-sheet h4 {
+  margin: 22px 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.resume-sheet p { margin: 0 0 8px; }
+
+.resume-role { margin: 14px 0 0; font-weight: 600; }
+
+.resume-job + .resume-job { margin-top: 14px; }
+
+.resume-sheet ul { margin: 6px 0 0; padding-left: 18px; }
+
+.resume-sheet li { margin: 4px 0; }
+
+.resume-sheet mark {
+  background: color-mix(in srgb, var(--primary) 42%, transparent);
+  color: inherit;
+}
+
+button:disabled { opacity: 0.45; cursor: default; }
 
 .tailor-overlay {
   position: fixed;

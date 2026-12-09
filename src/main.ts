@@ -20,6 +20,7 @@ import { textFromPdf } from "./pdf-text";
 import { coverLetter, resumeText, tailoredHeadline } from "./resume";
 import { allResumes, clearResumes, decodeBytes, deleteResume, encodeBytes, getResume, putResume } from "./resume-files";
 import { resumeFileName, resumePdf } from "./resume-pdf";
+import { addedParts, type DiffPart } from "./resume-diff";
 import { scoreColor } from "./score-color";
 import { profileFromResumeText, profileHasContent } from "./resume-profile";
 import { exportData, importData, loadApplications, loadProfile, saveApplications, saveProfile } from "./storage";
@@ -67,6 +68,8 @@ byId<HTMLInputElement>("gemini-key").value = loadGeminiKey();
 fillSkillList();
 wireEvents();
 installBookmark();
+const savedProfile = loadProfile();
+if (profileHasContent(savedProfile)) fillProfile(savedProfile);
 applyIncomingJob();
 void startAccount();
 
@@ -101,7 +104,8 @@ function wireEvents(): void {
   byId("tailor").addEventListener("click", () => {
     void tailorCurrentJob();
   });
-  byId("discard-tailor").addEventListener("click", clearTailor);
+  byId("reject-tailor").addEventListener("click", clearTailor);
+  byId("accept-tailor").addEventListener("click", acceptTailor);
   byId("copy-headline").addEventListener("click", () => copyText(currentHeadline()));
   byId("copy-resume").addEventListener("click", () => copyText(currentResume()));
   byId("copy-letter").addEventListener("click", () => copyText(currentLetter()));
@@ -215,8 +219,14 @@ function applyIncomingJob(): void {
   if (fields.url) byId<HTMLInputElement>("url").value = fields.url;
   if (fields.text) byId<HTMLTextAreaElement>("jd").value = fields.text;
   clearTailor();
-  if (fields.text) runAnalysis();
+  scoreOpenJob();
   toast("Job loaded from the page");
+}
+
+function scoreOpenJob(): void {
+  const description = byId<HTMLTextAreaElement>("jd").value.trim();
+  if (!description || !profileHasContent(readProfile())) return;
+  runAnalysis();
 }
 
 function runAnalysis(): void {
@@ -253,12 +263,7 @@ async function tailorCurrentJob(): Promise<void> {
     );
     if (generation !== tailorGeneration) return;
     tailoredDraft = draft;
-    renderTailor();
-    toast(
-      draft.addedSkills.length
-        ? "Review the draft. It adds tools that are not in the profile."
-        : "Tailored resume is ready. Add to list saves this version.",
-    );
+    openTailorReview(profile, description);
   } catch (error) {
     if (generation !== tailorGeneration) return;
     toast(error instanceof TailorError ? error.message : "Could not tailor the resume");
@@ -279,31 +284,201 @@ function setTailorOverlay(active: boolean): void {
 function clearTailor(): void {
   tailorGeneration += 1;
   tailoredDraft = null;
-  renderTailor();
+  closeTailorReview();
+  setResumeNote("Add to list saves a PDF of the profile. After Tailor resume, it saves that draft instead.");
 }
 
-function renderTailor(): void {
-  const preview = byId("tailor-preview");
-  const warning = byId("tailor-warning");
-  const note = byId("resume-note");
-  if (!tailoredDraft) {
-    preview.hidden = true;
-    warning.hidden = true;
-    note.textContent = "Add to list saves a PDF of the profile. After Tailor resume, it saves that draft instead.";
-    return;
+function acceptTailor(): void {
+  const draft = tailoredDraft;
+  if (!draft || draft.addedSkills.length > 0) return;
+  const description = byId<HTMLTextAreaElement>("jd").value;
+  const score = analyze(draft.profile, description).score;
+  closeTailorReview();
+  setResumeNote(
+    score === null
+      ? "Accepted. Add to list saves this tailored resume as the PDF. The profile form stays unchanged."
+      : `Accepted. Tailored match is ${score}%. Add to list saves this version.`,
+  );
+}
+
+function openTailorReview(original: Profile, description: string): void {
+  const draft = tailoredDraft;
+  if (!draft) return;
+  closeBookmark();
+  const before = analyze(original, description);
+  const after = analyze(draft.profile, description);
+  paintScore(byId("review-original-score"), before.score);
+  paintScore(byId("review-tailored-score"), after.score);
+  const warning = byId("review-warning");
+  const blocked = draft.addedSkills.length > 0;
+  warning.hidden = !blocked;
+  warning.textContent = blocked
+    ? `This draft adds ${formatAdded(draft.addedSkills)}, which is not in the profile. Reject it or tailor again.`
+    : "";
+  byId<HTMLButtonElement>("accept-tailor").disabled = blocked;
+  renderResumeSheet(byId("review-resume"), original, draft.profile);
+  byId("tailor-review").hidden = false;
+  document.documentElement.classList.add("is-reviewing");
+}
+
+function closeTailorReview(): void {
+  byId("tailor-review").hidden = true;
+  document.documentElement.classList.remove("is-reviewing");
+}
+
+function paintScore(node: HTMLElement, score: number | null): void {
+  node.textContent = score === null ? "—" : `${score}%`;
+  node.style.color = score === null ? "" : scoreColor(score);
+}
+
+function setResumeNote(text: string): void {
+  byId("resume-note").textContent = text;
+}
+
+function renderResumeSheet(root: HTMLElement, original: Profile, next: Profile): void {
+  root.replaceChildren();
+  const name = document.createElement("h3");
+  name.className = "resume-name";
+  name.textContent = next.fullName.trim() || "Resume";
+  root.append(name);
+  const contact = [next.targetTitle, next.location, next.email, next.phone, next.links].map((part) => part.trim()).filter(Boolean);
+  if (contact.length) {
+    const line = document.createElement("p");
+    line.className = "resume-contact";
+    line.textContent = contact.join("  ·  ");
+    root.append(line);
   }
-  preview.hidden = false;
-  byId("tailor-text").textContent = [tailoredDraft.profile.summary.trim(), tailoredDraft.profile.experience.trim()]
-    .filter(Boolean)
-    .join("\n\n");
-  if (tailoredDraft.addedSkills.length === 0) {
-    warning.hidden = true;
-    note.textContent = "Add to list saves this tailored resume as the PDF. The profile form stays unchanged.";
-    return;
+  appendResumeSection(root, "Summary", () => appendParagraphs(root, original.summary, next.summary));
+  const skills = next.skills.map((skill) => skill.trim()).filter(Boolean);
+  if (skills.length) appendResumeSection(root, "Skills", () => appendPlain(root, skills.join(", ")));
+  appendResumeSection(root, "Experience", () => appendExperience(root, original.experience, next.experience));
+  appendResumeSection(root, "Projects", () => appendExperience(root, next.projects, next.projects));
+  appendResumeSection(root, "Education", () => appendExperience(root, next.education, next.education));
+}
+
+function appendResumeSection(root: HTMLElement, title: string, fill: () => void): void {
+  const before = root.childElementCount;
+  fill();
+  if (root.childElementCount === before) return;
+  const heading = document.createElement("h4");
+  heading.textContent = title;
+  root.insertBefore(heading, root.children[before] ?? null);
+}
+
+function appendParagraphs(root: HTMLElement, original: string, next: string): void {
+  let paragraph: HTMLParagraphElement | null = null;
+  for (const line of diffLines(original, next)) {
+    if (!line.some((part) => part.text.trim())) {
+      paragraph = null;
+      continue;
+    }
+    if (!paragraph) {
+      paragraph = document.createElement("p");
+      root.append(paragraph);
+    }
+    appendParts(paragraph, line);
+    paragraph.append(" ");
   }
-  warning.hidden = false;
-  warning.textContent = `This draft adds ${formatAdded(tailoredDraft.addedSkills)}, which is not in the profile. Discard it or tailor again before adding to the list.`;
-  note.textContent = "This tailored draft will not be saved until the extra tools are gone.";
+}
+
+function appendExperience(root: HTMLElement, original: string, next: string): void {
+  let job: HTMLDivElement | null = null;
+  let list: HTMLUListElement | null = null;
+  for (const line of diffLines(original, next)) {
+    const text = line.map((part) => part.text).join("").trim();
+    if (!text) {
+      job = null;
+      list = null;
+      continue;
+    }
+    if (/^[-*•]\s+/.test(text)) {
+      if (!job) {
+        job = document.createElement("div");
+        job.className = "resume-job";
+        root.append(job);
+      }
+      if (!list) {
+        list = document.createElement("ul");
+        job.append(list);
+      }
+      const item = document.createElement("li");
+      appendParts(item, stripBullet(line));
+      list.append(item);
+      continue;
+    }
+    if (list) {
+      job = null;
+      list = null;
+    }
+    if (!job) {
+      job = document.createElement("div");
+      job.className = "resume-job";
+      root.append(job);
+    }
+    const role = document.createElement("p");
+    role.className = "resume-role";
+    appendParts(role, line);
+    job.append(role);
+  }
+}
+
+function appendPlain(root: HTMLElement, text: string): void {
+  const paragraph = document.createElement("p");
+  paragraph.textContent = text;
+  root.append(paragraph);
+}
+
+function diffLines(original: string, next: string): DiffPart[][] {
+  const lines: DiffPart[][] = [[]];
+  for (const part of addedParts(original, next)) {
+    const bits = part.text.split(/(\n)/);
+    for (const bit of bits) {
+      if (bit === "\n") lines.push([]);
+      else if (bit) lines[lines.length - 1].push({ text: bit, added: part.added });
+    }
+  }
+  return lines;
+}
+
+function stripBullet(parts: DiffPart[]): DiffPart[] {
+  const copy = parts.map((part) => ({ ...part }));
+  let drop = (copy.map((part) => part.text).join("").match(/^[-*•]\s+/) ?? [""])[0].length;
+  if (!drop) return copy;
+  const kept: DiffPart[] = [];
+  for (const part of copy) {
+    if (drop <= 0) {
+      kept.push(part);
+      continue;
+    }
+    if (part.text.length <= drop) {
+      drop -= part.text.length;
+      continue;
+    }
+    kept.push({ text: part.text.slice(drop), added: part.added });
+    drop = 0;
+  }
+  return kept;
+}
+
+function appendParts(parent: HTMLElement, parts: DiffPart[]): void {
+  let marked = "";
+  const flush = () => {
+    if (!marked) return;
+    const mark = document.createElement("mark");
+    mark.textContent = marked;
+    parent.append(mark);
+    marked = "";
+  };
+  for (let index = 0; index < parts.length; index += 1) {
+    const part = parts[index];
+    const laterAdded = parts.slice(index + 1).some((item) => item.added && item.text.trim());
+    if (part.added || (marked && /^\s+$/.test(part.text) && laterAdded)) marked += part.text;
+    else {
+      flush();
+      parent.append(part.text);
+    }
+  }
+  flush();
 }
 
 function formatAdded(skills: string[]): string {
@@ -956,6 +1131,7 @@ async function loadAccount(userId: string): Promise<void> {
     saveApplications(applications);
     renderApplications();
     hydrating = false;
+    scoreOpenJob();
     return;
   }
   const localProfile = loadProfile();
@@ -978,6 +1154,7 @@ async function loadAccount(userId: string): Promise<void> {
     saveApplications(applications);
     renderApplications();
     hydrating = false;
+    scoreOpenJob();
     try {
       await saveCloudProfile(userId, profile);
       await saveCloudApplications(userId, applications);
@@ -1002,6 +1179,7 @@ async function loadAccount(userId: string): Promise<void> {
   saveApplications(applications);
   renderApplications();
   hydrating = false;
+  scoreOpenJob();
   if (profile.fullName !== remote.profile.fullName) {
     try {
       await saveCloudProfile(userId, profile);
