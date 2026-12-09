@@ -19,6 +19,10 @@ export function resolveTheme(choice: ThemeChoice, systemDark: boolean, hour: num
   return systemDark || isNightHour(hour) ? "dark" : "light";
 }
 
+export function themeChoiceForScreen(saved: ThemeChoice, signedIn: boolean): ThemeChoice {
+  return signedIn ? saved : "auto";
+}
+
 export function cycleThemeChoice(choice: ThemeChoice): ThemeChoice {
   if (choice === "auto") return "light";
   if (choice === "light") return "dark";
@@ -39,20 +43,27 @@ export function msUntilThemeChange(now: Date): number {
 }
 
 let timer = 0;
+let allowSavedChoice = false;
+let applyTheme = (): void => {};
+
+export function setThemeChoiceEnabled(enabled: boolean): void {
+  allowSavedChoice = enabled;
+  applyTheme();
+}
 
 export function startTheme(): void {
   const media = window.matchMedia("(prefers-color-scheme: dark)");
-  const apply = () => {
-    const choice = readChoice();
+  applyTheme = () => {
+    const choice = themeChoiceForScreen(readChoice(), allowSavedChoice);
     const theme = resolveTheme(choice, media.matches, new Date().getHours());
     document.documentElement.dataset.theme = theme;
     for (const button of document.querySelectorAll<HTMLButtonElement>("[data-theme-choice]")) {
       button.setAttribute("aria-pressed", button.dataset.themeChoice === choice ? "true" : "false");
     }
     window.clearTimeout(timer);
-    timer = choice === "auto" ? window.setTimeout(apply, msUntilThemeChange(new Date())) : 0;
+    timer = choice === "auto" ? window.setTimeout(applyTheme, msUntilThemeChange(new Date())) : 0;
   };
-  media.addEventListener("change", apply);
+  media.addEventListener("change", applyTheme);
   document.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -64,9 +75,9 @@ export function startTheme(): void {
     } catch {
       return;
     }
-    apply();
+    applyTheme();
   });
-  apply();
+  applyTheme();
 }
 
 function readChoice(): ThemeChoice {

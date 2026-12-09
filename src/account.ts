@@ -21,11 +21,19 @@ export async function signIn(email: string, password: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function signUp(email: string, password: string, redirectTo: string): Promise<"confirm" | "ready"> {
+export async function signUp(
+  email: string,
+  password: string,
+  redirectTo: string,
+  name: { firstName: string; lastName: string },
+): Promise<"confirm" | "ready"> {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: redirectTo },
+    options: {
+      emailRedirectTo: redirectTo,
+      data: { first_name: name.firstName, last_name: name.lastName },
+    },
   });
   if (error) throw error;
   return data.session ? "ready" : "confirm";

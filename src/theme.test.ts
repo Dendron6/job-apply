@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cycleThemeChoice, msUntilThemeChange, parseThemeChoice, resolveTheme } from "./theme";
+import { cycleThemeChoice, msUntilThemeChange, parseThemeChoice, resolveTheme, themeChoiceForScreen } from "./theme";
 
 describe("theme", () => {
   it("uses dark at night even when the browser is light", () => {
@@ -15,6 +15,12 @@ describe("theme", () => {
     expect(resolveTheme("auto", false, 14)).toBe("light");
     expect(resolveTheme("auto", false, 7)).toBe("light");
     expect(resolveTheme("auto", false, 18)).toBe("light");
+  });
+
+  it("keeps the sign-in screen on automatic", () => {
+    expect(themeChoiceForScreen("dark", false)).toBe("auto");
+    expect(themeChoiceForScreen("light", false)).toBe("auto");
+    expect(themeChoiceForScreen("dark", true)).toBe("dark");
   });
 
   it("lets a manual choice override the browser and the clock", () => {

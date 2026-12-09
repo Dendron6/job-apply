@@ -11,6 +11,7 @@ import {
   signUp,
 } from "./account";
 import { isUuid } from "./account-data";
+import { accountName, nameFromMetadata } from "./account-name";
 import { supabase } from "./supabase";
 import { analyze, catalogLabels } from "./ats";
 import { bookmarkletHref, captureFromHash, fieldsFromCapture } from "./capture";
@@ -22,7 +23,7 @@ import { resumeFileName, resumePdf } from "./resume-pdf";
 import { profileFromResumeText, profileHasContent } from "./resume-profile";
 import { exportData, importData, loadApplications, loadProfile, saveApplications, saveProfile } from "./storage";
 import "./style.css";
-import { startTheme } from "./theme";
+import { setThemeChoiceEnabled, startTheme } from "./theme";
 import { emptyProfile, STATUSES, type Analysis, type Application, type Profile, type Status } from "./types";
 
 const FIELD_IDS = [
@@ -47,6 +48,9 @@ let tailoring = false;
 let tailorGeneration = 0;
 let tailoredDraft: TailorDraft | null = null;
 let accountUserId: string | null = null;
+let accountDisplayName = "";
+let accountMetadata: Record<string, unknown> | undefined;
+let creatingAccount = false;
 let hydrating = false;
 let profileTimer = 0;
 let cloudChain: Promise<void> = Promise.resolve();
@@ -99,10 +103,11 @@ function wireEvents(): void {
   byId("save-app").addEventListener("click", saveApplication);
   byId<HTMLFormElement>("sign-in-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    void submitSignIn();
+    if (creatingAccount) void submitSignUp();
+    else void submitSignIn();
   });
   byId("sign-up").addEventListener("click", () => {
-    void submitSignUp();
+    setCreatingAccount(!creatingAccount);
   });
   byId("sign-out").addEventListener("click", () => {
     closeSettings();
@@ -826,11 +831,40 @@ async function startAccount(): Promise<void> {
 function showWorkspace(signedIn: boolean): void {
   byId("gate").hidden = signedIn;
   byId("workspace").hidden = !signedIn;
+  if (!signedIn) closeSettings();
+  setThemeChoiceEnabled(signedIn);
 }
 
-async function applySession(session: { user: { id: string; email?: string } } | null): Promise<void> {
+function showAccountChip(fallback = ""): void {
+  const name = nameFromMetadata(accountMetadata, fallback);
+  accountDisplayName = name.label;
+  byId("account-avatar").textContent = name.initials;
+  const label = byId("account-name");
+  label.textContent = name.label;
+  label.hidden = name.label.length === 0;
+  byId("open-settings").setAttribute("aria-label", name.label ? `${name.label}, settings` : "Settings");
+}
+
+function withAccountName(profile: Profile): Profile {
+  if (profile.fullName.trim() || !accountDisplayName) return profile;
+  return { ...profile, fullName: accountDisplayName };
+}
+
+function setCreatingAccount(creating: boolean): void {
+  creatingAccount = creating;
+  byId("sign-up-fields").hidden = !creating;
+  byId("sign-in").textContent = creating ? "Create account" : "Sign in";
+  byId("sign-up").textContent = creating ? "Sign in" : "Create account";
+  byId<HTMLInputElement>("account-password").autocomplete = creating ? "new-password" : "current-password";
+}
+
+async function applySession(
+  session: { user: { id: string; email?: string; user_metadata?: Record<string, unknown> } } | null,
+): Promise<void> {
   if (!session) {
     showWorkspace(false);
+    accountMetadata = undefined;
+    showAccountChip();
     if (!accountUserId) return;
     accountUserId = null;
     window.clearTimeout(profileTimer);
@@ -845,6 +879,8 @@ async function applySession(session: { user: { id: string; email?: string } } | 
     return;
   }
   showWorkspace(true);
+  accountMetadata = session.user.user_metadata;
+  showAccountChip();
   byId("account-label").textContent = session.user.email ?? "Signed in";
   if (accountUserId === session.user.id) return;
   accountUserId = session.user.id;
@@ -858,7 +894,9 @@ async function loadAccount(userId: string): Promise<void> {
   } catch (error) {
     toast(cloudErrorMessage(error));
     hydrating = true;
-    fillProfile(loadProfile());
+    const local = loadProfile();
+    showAccountChip(local.fullName);
+    fillProfile(local);
     applications = loadApplications();
     saveApplications(applications);
     renderApplications();
@@ -872,16 +910,21 @@ async function loadAccount(userId: string): Promise<void> {
   if (remoteEmpty && localHas) {
     const copy = confirm("This account is empty. Copy the resume and applications from this browser into the account?");
     if (!copy) {
+      showAccountChip(localProfile.fullName);
       toast("Signed in. This account is empty.");
       return;
     }
+    const profile = withAccountName(localProfile);
     hydrating = true;
+    fillProfile(profile);
+    saveProfile(profile);
+    showAccountChip(profile.fullName);
     applications = await normalizeApplicationIds(localApplications);
     saveApplications(applications);
     renderApplications();
     hydrating = false;
     try {
-      await saveCloudProfile(userId, localProfile);
+      await saveCloudProfile(userId, profile);
       await saveCloudApplications(userId, applications);
       for (const application of applications) {
         if (!application.resumeName) continue;
@@ -895,13 +938,22 @@ async function loadAccount(userId: string): Promise<void> {
     }
     return;
   }
+  const profile = withAccountName(remote.profile);
   hydrating = true;
-  fillProfile(remote.profile);
-  saveProfile(remote.profile);
+  fillProfile(profile);
+  saveProfile(profile);
+  showAccountChip(profile.fullName);
   applications = remote.applications;
   saveApplications(applications);
   renderApplications();
   hydrating = false;
+  if (profile.fullName !== remote.profile.fullName) {
+    try {
+      await saveCloudProfile(userId, profile);
+    } catch (error) {
+      toast(cloudErrorMessage(error));
+    }
+  }
   toast("Signed in");
 }
 
@@ -918,9 +970,18 @@ async function submitSignIn(): Promise<void> {
 async function submitSignUp(): Promise<void> {
   const credentials = accountCredentials();
   if (!credentials) return;
+  const firstName = byId<HTMLInputElement>("account-first-name").value.trim();
+  const lastName = byId<HTMLInputElement>("account-last-name").value.trim();
+  if (!accountName(firstName, lastName).label.includes(" ")) {
+    toast("Enter your first and last name");
+    return;
+  }
   try {
-    const result = await signUp(credentials.email, credentials.password, currentPageUrl());
-    if (result === "confirm") toast("Check your email to confirm the account, then sign in.");
+    const result = await signUp(credentials.email, credentials.password, currentPageUrl(), { firstName, lastName });
+    if (result === "confirm") {
+      setCreatingAccount(false);
+      toast("Check your email to confirm the account, then sign in.");
+    }
   } catch (error) {
     toast(error instanceof Error ? error.message : "Could not create the account");
   }
