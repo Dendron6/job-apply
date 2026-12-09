@@ -119,7 +119,7 @@ button { cursor: pointer; }
 
 .gate-form input:focus { border-color: var(--focus); }
 
-.gate-tools { display: flex; justify-content: flex-end; }
+.gate-tools { display: flex; justify-content: flex-end; margin-bottom: 20px; }
 
 .theme-toggle {
   border: 1px solid var(--line);
@@ -143,15 +143,6 @@ button { cursor: pointer; }
 #account-label { color: var(--muted); font-size: 14px; font-weight: 400; align-self: center; }
 
 .profile-actions { display: flex; gap: 16px; align-items: center; }
-
-.eyebrow {
-  margin: 0 0 10px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
 
 h1 {
   margin: 0;
