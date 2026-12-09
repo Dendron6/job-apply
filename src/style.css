@@ -84,6 +84,10 @@ button { cursor: pointer; }
 
 .top, .panel-head { justify-content: space-between; align-items: flex-start; }
 
+.panel-head { align-items: center; }
+
+.panel-head h2 { font-size: 2rem; }
+
 .page:has(> #gate:not([hidden])) {
   padding: 0;
   min-height: 100vh;
