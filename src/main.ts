@@ -116,6 +116,7 @@ function wireEvents(): void {
   });
   byId("sign-out").addEventListener("click", () => {
     closeSettings();
+    closeBookmark();
     void submitSignOut();
   });
   wireSettings();
@@ -123,7 +124,10 @@ function wireEvents(): void {
   byId("import-data").addEventListener("click", () => byId<HTMLInputElement>("import-file").click());
   byId<HTMLInputElement>("import-file").addEventListener("change", importBackup);
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeSettings();
+    if (event.key === "Escape") {
+      closeSettings();
+      closeBookmark();
+    }
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
       runAnalysis();
@@ -141,6 +145,7 @@ function wireEvents(): void {
 
 function wireSettings(): void {
   byId("open-settings").addEventListener("click", () => {
+    closeBookmark();
     const panel = byId("settings-panel");
     const open = panel.hidden;
     panel.hidden = !open;
@@ -176,6 +181,27 @@ function installBookmark(): void {
     event.preventDefault();
     toast("Drag this up to the bookmarks bar, then click it on a job page");
   });
+  byId("open-bookmark").addEventListener("click", () => {
+    closeSettings();
+    setBookmarkOpen(true);
+  });
+  byId("bookmark-backdrop").addEventListener("click", () => closeBookmark());
+}
+
+function setBookmarkOpen(open: boolean): void {
+  const layer = byId("bookmark-layer");
+  layer.hidden = !open;
+  byId("open-bookmark").setAttribute("aria-expanded", String(open));
+  if (!open) return;
+  const orb = byId("open-bookmark").getBoundingClientRect();
+  const focus = layer.querySelector(".bookmark-focus");
+  if (!(focus instanceof HTMLElement)) return;
+  focus.style.top = `${orb.top}px`;
+  focus.style.right = `${window.innerWidth - orb.right}px`;
+}
+
+function closeBookmark(): void {
+  setBookmarkOpen(false);
 }
 
 function applyIncomingJob(): void {
@@ -245,6 +271,7 @@ async function tailorCurrentJob(): Promise<void> {
 }
 
 function setTailorOverlay(active: boolean): void {
+  if (active) closeBookmark();
   byId("tailor-overlay").hidden = !active;
   document.documentElement.classList.toggle("is-tailoring", active);
 }

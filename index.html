@@ -19,10 +19,24 @@
   <body>
     <div class="page">
       <div class="settings">
-        <button type="button" id="open-settings" class="account-chip" aria-expanded="false" aria-controls="settings-panel" aria-label="Settings">
+        <div class="corner-actions">
+          <button type="button" id="open-bookmark" class="bookmark-orb" aria-expanded="false" aria-controls="bookmark-layer" aria-label="Send to Easy Apply">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path d="M8 12V4M8 4 4.5 7.5M8 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" />
+            </svg>
+          </button>
+          <button type="button" id="open-settings" class="account-chip" aria-expanded="false" aria-controls="settings-panel" aria-label="Settings">
           <span id="account-avatar" class="avatar" aria-hidden="true"></span>
           <span id="account-name" class="account-name" hidden></span>
-        </button>
+          </button>
+        </div>
+        <div id="bookmark-layer" class="bookmark-layer" hidden>
+          <button type="button" id="bookmark-backdrop" class="bookmark-backdrop" aria-label="Close"></button>
+          <div class="bookmark-focus">
+            <a id="send-bookmark" class="bookmark-tab">Send to Easy Apply</a>
+            <p id="bookmark-hint" class="note">Drag this up to the bookmarks bar. On a job page, click it.</p>
+          </div>
+        </div>
         <div id="settings-panel" class="settings-panel" hidden role="dialog" aria-label="Settings">
           <h2>Settings</h2>
           <div class="settings-block">
@@ -113,10 +127,6 @@
         <section class="panel">
           <div class="panel-head">
             <h2>Job</h2>
-          </div>
-          <div class="bookmark">
-            <a id="send-bookmark" class="bookmark-tab">Send to Easy Apply</a>
-            <p id="bookmark-hint" class="note">Drag this up to the bookmarks bar. On a job page, click it.</p>
           </div>
           <form id="job-form">
             <div class="split">

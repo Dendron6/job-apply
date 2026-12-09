@@ -139,7 +139,55 @@ button { cursor: pointer; }
   right: 48px;
 }
 
-#workspace .top { padding-right: 250px; }
+#workspace .top { padding-right: 310px; }
+
+.corner-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bookmark-orb {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-ink);
+  padding: 0;
+}
+
+.bookmark-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+}
+
+.bookmark-layer[hidden] { display: none; }
+
+.bookmark-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  backdrop-filter: blur(10px);
+  cursor: default;
+}
+
+.bookmark-focus {
+  position: absolute;
+  top: 40px;
+  right: 48px;
+  z-index: 1;
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+  transform-origin: top right;
+  animation: bookmark-grow 180ms ease;
+}
 
 .account-chip {
   display: flex;
@@ -405,13 +453,6 @@ input:focus, textarea:focus, select:focus {
 
 .note { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
 
-.bookmark {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-  margin-top: 22px;
-}
-
 .bookmark-tab {
   display: inline-block;
   background: var(--primary);
@@ -429,7 +470,16 @@ input:focus, textarea:focus, select:focus {
   transform: translateY(-2px);
 }
 
-.bookmark .note { margin: 0; }
+.bookmark-focus .note {
+  margin: 0;
+  max-width: 260px;
+  text-align: right;
+}
+
+@keyframes bookmark-grow {
+  from { transform: scale(0.35); opacity: 0.2; }
+  to { transform: none; opacity: 1; }
+}
 
 #gemini-key-link { color: var(--link); }
 
@@ -545,6 +595,7 @@ html.is-tailoring { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }
+  .bookmark-focus { animation: none; }
 }
 
 @media (max-width: 980px) {
@@ -554,7 +605,8 @@ html.is-tailoring { overflow: hidden; }
   h1 { font-size: 2.1rem; }
   .settings { top: 16px; right: 16px; }
   .page:has(> #workspace:not([hidden])) .settings { top: 28px; right: 20px; }
-  #workspace .top { padding-right: 190px; }
+  #workspace .top { padding-right: 230px; }
+  .bookmark-focus { top: 28px; right: 20px; }
   .account-name { max-width: 110px; }
   .gate-card { padding: 36px 24px 28px; }
   .gate-card h1 { font-size: 2.25rem; }
