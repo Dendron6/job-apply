@@ -73,7 +73,7 @@ button { cursor: pointer; }
 .page {
   position: relative;
   width: 100%;
-  padding: 40px 48px 80px;
+  padding: 48px 48px 72px;
 }
 
 .top, .panel-head, .row-actions, .top-actions, .save-box {
@@ -135,11 +135,13 @@ button { cursor: pointer; }
 
 .page:has(> #workspace:not([hidden])) .settings {
   position: absolute;
-  top: 40px;
+  top: 48px;
   right: 48px;
 }
 
-#workspace .top { padding-right: 310px; }
+#workspace h1 { padding-right: 100px; }
+
+.page:has(#account-name:not([hidden])) #workspace h1 { padding-right: 290px; }
 
 .corner-actions {
   display: flex;
@@ -179,7 +181,7 @@ button { cursor: pointer; }
 
 .bookmark-focus {
   position: absolute;
-  top: 40px;
+  top: 48px;
   right: 48px;
   z-index: 1;
   display: grid;
@@ -228,11 +230,11 @@ button { cursor: pointer; }
 
 .settings-panel {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 12px);
   right: 0;
   width: min(360px, calc(100vw - 40px));
   display: grid;
-  gap: 22px;
+  gap: 24px;
   background: var(--paper);
   border: 1px solid var(--line);
   padding: 24px;
@@ -276,7 +278,6 @@ button { cursor: pointer; }
 
 .gate-submit {
   width: 100%;
-  margin-top: 6px;
   padding: 12px 16px;
 }
 
@@ -313,7 +314,7 @@ h2 {
   display: grid;
   grid-template-columns: minmax(360px, 0.9fr) minmax(480px, 1.2fr);
   gap: 24px;
-  margin-top: 36px;
+  margin-top: 24px;
   align-items: start;
 }
 
@@ -321,12 +322,12 @@ h2 {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 0;
-  padding: 28px 28px 32px;
+  padding: 28px;
 }
 
 .tracker { margin-top: 24px; }
 
-form { display: grid; gap: 16px; margin-top: 20px; }
+form { display: grid; gap: 16px; margin-top: 24px; }
 
 label, .skills-field {
   display: grid;
@@ -402,6 +403,8 @@ input:focus, textarea:focus, select:focus {
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 
+.chips:empty { display: none; }
+
 .chip {
   border: 1px solid var(--line);
   border-radius: 0;
@@ -412,12 +415,14 @@ input:focus, textarea:focus, select:focus {
 
 #result {
   display: grid;
-  gap: 8px;
-  padding-top: 8px;
+  gap: 16px;
+  padding-top: 16px;
   border-top: 1px solid var(--line);
 }
 
 #result[hidden] { display: none; }
+
+#result-body { display: grid; gap: 16px; }
 
 .score-line { display: flex; gap: 20px; align-items: flex-end; }
 
@@ -428,7 +433,7 @@ input:focus, textarea:focus, select:focus {
   line-height: 0.9;
 }
 
-.score-caption { margin: 0 0 8px; color: var(--muted); max-width: 42rem; }
+.score-caption { margin: 0; color: var(--muted); max-width: 42rem; }
 
 .groups { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 
@@ -443,7 +448,7 @@ input:focus, textarea:focus, select:focus {
 .tag.soft { background: var(--soft); color: var(--muted); }
 
 .group-title {
-  margin: 18px 0 8px;
+  margin: 0 0 8px;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -451,7 +456,7 @@ input:focus, textarea:focus, select:focus {
   color: var(--muted);
 }
 
-.note { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
+.note { margin: 0; color: var(--muted); font-size: 15px; }
 
 .bookmark-tab {
   display: inline-block;
@@ -487,15 +492,16 @@ input:focus, textarea:focus, select:focus {
 
 .save-box { align-items: end; }
 .save-box .grow { flex: 1; }
+.save-box > .primary { padding-top: 11px; padding-bottom: 11px; }
 
-.empty { color: var(--muted); }
+.empty { margin: 24px 0 0; color: var(--muted); }
 
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; margin-top: 24px; }
 
 table { width: 100%; border-collapse: collapse; min-width: 860px; }
 
 th {
-  padding: 12px 8px;
+  padding: 0 12px 12px;
   color: var(--muted);
   font-size: 13px;
   font-weight: 600;
@@ -505,10 +511,14 @@ th {
 }
 
 td {
-  padding: 12px 8px;
+  padding: 12px;
   border-top: 1px solid var(--line);
   vertical-align: middle;
 }
+
+th:first-child, td:first-child { padding-left: 0; }
+
+th:last-child, td:last-child { padding-right: 0; text-align: right; }
 
 td a { color: var(--link); }
 
@@ -602,7 +612,7 @@ html.is-tailoring, html.is-reviewing { overflow: hidden; }
   flex: 1;
   background: var(--bg);
   border: 1px solid var(--line);
-  padding: 28px 32px 32px;
+  padding: 28px 32px;
 }
 
 .resume-name {
@@ -699,7 +709,8 @@ button:disabled { opacity: 0.45; cursor: default; }
   h1 { font-size: 2.1rem; }
   .settings { top: 16px; right: 16px; }
   .page:has(> #workspace:not([hidden])) .settings { top: 28px; right: 20px; }
-  #workspace .top { padding-right: 230px; }
+  #workspace h1 { padding-right: 96px; }
+  .page:has(#account-name:not([hidden])) #workspace h1 { padding-right: 216px; }
   .bookmark-focus { top: 28px; right: 20px; }
   .account-name { max-width: 110px; }
   .gate-card { padding: 36px 24px 28px; }
