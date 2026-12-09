@@ -6,9 +6,12 @@ import {
   saveCloudApplications,
   saveCloudProfile,
   saveCloudResume,
+  sendMagicLink,
+  sendPasswordReset,
   signIn,
   signOut,
   signUp,
+  updatePassword,
 } from "./account";
 import { isUuid } from "./account-data";
 import { accountName, keepAccountMetadata, nameFromMetadata } from "./account-name";
@@ -55,7 +58,9 @@ let tailoredDraft: TailorDraft | null = null;
 let accountUserId: string | null = null;
 let accountDisplayName = "";
 let accountMetadata: Record<string, unknown> | undefined;
-let creatingAccount = false;
+let gateMode: "sign-in" | "sign-up" | "forgot" | "reset" = "sign-in";
+let choosingPassword = false;
+let gateBusy = false;
 let hydrating = false;
 let profileTimer = 0;
 let cloudChain: Promise<void> = Promise.resolve();
@@ -117,11 +122,19 @@ function wireEvents(): void {
   byId("save-app").addEventListener("click", saveApplication);
   byId<HTMLFormElement>("sign-in-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    if (creatingAccount) void submitSignUp();
+    if (gateMode === "sign-up") void submitSignUp();
+    else if (gateMode === "forgot") void submitPasswordReset();
+    else if (gateMode === "reset") void submitNewPassword();
     else void submitSignIn();
   });
   byId("sign-up").addEventListener("click", () => {
-    setCreatingAccount(!creatingAccount);
+    setGateMode(gateMode === "sign-in" ? "sign-up" : "sign-in");
+  });
+  byId("forgot-password").addEventListener("click", () => {
+    setGateMode("forgot");
+  });
+  byId("magic-link").addEventListener("click", () => {
+    void submitMagicLink();
   });
   byId("sign-out").addEventListener("click", () => {
     closeSettings();
@@ -1097,9 +1110,17 @@ function enqueueCloud(task: () => Promise<void>): void {
 }
 
 async function startAccount(): Promise<void> {
+  choosingPassword = recoveryLink();
   const { data } = await supabase.auth.getSession();
-  await applySession(data.session);
+  if (choosingPassword) setGateMode("reset");
+  else await applySession(data.session);
   supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY") {
+      choosingPassword = true;
+      setGateMode("reset");
+      return;
+    }
+    if (choosingPassword) return;
     if (event === "SIGNED_IN" || event === "SIGNED_OUT") void applySession(session);
   });
 }
@@ -1126,12 +1147,36 @@ function withAccountName(profile: Profile): Profile {
   return { ...profile, fullName: accountDisplayName };
 }
 
-function setCreatingAccount(creating: boolean): void {
-  creatingAccount = creating;
-  byId("sign-up-fields").hidden = !creating;
-  byId("sign-in").textContent = creating ? "Create account" : "Sign in";
-  byId("sign-up").textContent = creating ? "Sign in" : "Create account";
-  byId<HTMLInputElement>("account-password").autocomplete = creating ? "new-password" : "current-password";
+function setGateMode(mode: "sign-in" | "sign-up" | "forgot" | "reset"): void {
+  gateMode = mode;
+  byId("sign-up-fields").hidden = mode !== "sign-up";
+  byId("account-email-field").hidden = mode === "reset";
+  byId("password-field").hidden = mode === "forgot" || mode === "reset";
+  byId("reset-fields").hidden = mode !== "reset";
+  byId("magic-link").hidden = mode !== "forgot";
+  byId("forgot-password").hidden = mode !== "sign-in";
+  byId("sign-up").hidden = mode === "reset";
+  byId("gate-links").hidden = mode === "reset";
+  const lede = byId("gate-lede");
+  const submit = byId("sign-in");
+  const back = byId("sign-up");
+  if (mode === "sign-up") {
+    lede.textContent = "Create an account to keep your resume and applications.";
+    submit.textContent = "Create account";
+    back.textContent = "Sign in";
+  } else if (mode === "forgot") {
+    lede.textContent = "Enter your email. We'll send a link to choose a new password.";
+    submit.textContent = "Send reset link";
+    back.textContent = "Sign in";
+  } else if (mode === "reset") {
+    lede.textContent = "Choose a new password. You'll be signed in after saving it.";
+    submit.textContent = "Save password";
+  } else {
+    lede.textContent = "Sign in to open your resume and applications.";
+    submit.textContent = "Sign in";
+    back.textContent = "Create account";
+  }
+  byId<HTMLInputElement>("account-password").autocomplete = mode === "sign-up" ? "new-password" : "current-password";
 }
 
 async function applySession(
@@ -1259,7 +1304,7 @@ async function submitSignUp(): Promise<void> {
   try {
     const result = await signUp(credentials.email, credentials.password, currentPageUrl(), { firstName, lastName });
     if (result === "confirm") {
-      setCreatingAccount(false);
+      setGateMode("sign-in");
       toast("Check your email to confirm the account, then sign in.");
     }
   } catch (error) {
@@ -1273,6 +1318,78 @@ async function submitSignOut(): Promise<void> {
   } catch (error) {
     toast(error instanceof Error ? error.message : "Could not sign out");
   }
+}
+
+async function submitPasswordReset(): Promise<void> {
+  const email = accountEmail();
+  if (!email || gateBusy) return;
+  gateBusy = true;
+  try {
+    await sendPasswordReset(email, currentPageUrl());
+    setGateMode("sign-in");
+    toast("Check your email for a link to choose a new password.");
+  } catch (error) {
+    toast(error instanceof Error ? error.message : "Could not send the reset link");
+  } finally {
+    gateBusy = false;
+  }
+}
+
+async function submitMagicLink(): Promise<void> {
+  const email = accountEmail();
+  if (!email || gateBusy) return;
+  gateBusy = true;
+  try {
+    await sendMagicLink(email, currentPageUrl());
+    setGateMode("sign-in");
+    toast("Check your email for a sign-in link.");
+  } catch (error) {
+    toast(error instanceof Error ? error.message : "Could not send the sign-in link");
+  } finally {
+    gateBusy = false;
+  }
+}
+
+async function submitNewPassword(): Promise<void> {
+  if (gateBusy) return;
+  const password = byId<HTMLInputElement>("new-password").value;
+  const confirm = byId<HTMLInputElement>("confirm-password").value;
+  if (password.length < 6) {
+    toast("Use at least 6 characters in the password");
+    return;
+  }
+  if (password !== confirm) {
+    toast("Those passwords don't match");
+    return;
+  }
+  gateBusy = true;
+  try {
+    await updatePassword(password);
+    choosingPassword = false;
+    setGateMode("sign-in");
+    const { data } = await supabase.auth.getSession();
+    await applySession(data.session);
+    toast("Password updated");
+  } catch (error) {
+    toast(error instanceof Error ? error.message : "Could not update the password");
+  } finally {
+    gateBusy = false;
+  }
+}
+
+function accountEmail(): string | null {
+  const email = byId<HTMLInputElement>("account-email").value.trim();
+  if (!email) {
+    toast("Enter your email");
+    return null;
+  }
+  return email;
+}
+
+function recoveryLink(): boolean {
+  const hash = new URLSearchParams(location.hash.startsWith("#") ? location.hash.slice(1) : location.hash);
+  if (hash.get("type") === "recovery") return true;
+  return new URLSearchParams(location.search).get("type") === "recovery";
 }
 
 function accountCredentials(): { email: string; password: string } | null {

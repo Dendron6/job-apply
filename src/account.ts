@@ -44,6 +44,24 @@ export async function signOut(): Promise<void> {
   if (error) throw error;
 }
 
+export async function sendPasswordReset(email: string, redirectTo: string): Promise<void> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+  if (error) throw error;
+}
+
+export async function sendMagicLink(email: string, redirectTo: string): Promise<void> {
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: redirectTo, shouldCreateUser: false },
+  });
+  if (error) throw error;
+}
+
+export async function updatePassword(password: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw error;
+}
+
 export async function fetchAccount(userId: string): Promise<AccountData> {
   const profileResult = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
   if (profileResult.error) throw profileResult.error;

@@ -67,16 +67,24 @@
       <section id="gate" class="gate">
         <div class="gate-card">
           <h1>Easy Apply</h1>
-          <p class="lede">Sign in to open your resume and applications.</p>
+          <p id="gate-lede" class="lede">Sign in to open your resume and applications.</p>
           <form id="sign-in-form" class="gate-form">
             <div id="sign-up-fields" hidden>
               <label>First name <input id="account-first-name" autocomplete="given-name" /></label>
               <label>Last name <input id="account-last-name" autocomplete="family-name" /></label>
             </div>
-            <label>Email <input id="account-email" type="email" autocomplete="username" /></label>
-            <label>Password <input id="account-password" type="password" autocomplete="current-password" /></label>
+            <label id="account-email-field">Email <input id="account-email" type="email" autocomplete="username" /></label>
+            <label id="password-field">Password <input id="account-password" type="password" autocomplete="current-password" /></label>
+            <div id="reset-fields" hidden>
+              <label>New password <input id="new-password" type="password" autocomplete="new-password" /></label>
+              <label>Confirm password <input id="confirm-password" type="password" autocomplete="new-password" /></label>
+            </div>
             <button type="submit" id="sign-in" class="primary gate-submit">Sign in</button>
-            <button type="button" id="sign-up" class="text-button gate-secondary">Create account</button>
+            <button type="button" id="magic-link" class="text-button gate-secondary" hidden>Email me a sign-in link</button>
+            <div id="gate-links" class="gate-links">
+              <button type="button" id="sign-up" class="text-button">Create account</button>
+              <button type="button" id="forgot-password" class="text-button">Forgot password?</button>
+            </div>
           </form>
         </div>
       </section>

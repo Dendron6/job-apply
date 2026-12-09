@@ -224,9 +224,24 @@ button { cursor: pointer; }
   white-space: nowrap;
 }
 
-.account-name[hidden], #sign-up-fields[hidden] { display: none; }
+.account-name[hidden],
+#sign-up-fields[hidden],
+#reset-fields[hidden],
+#password-field[hidden],
+#account-email-field[hidden],
+#magic-link[hidden],
+.gate-links button[hidden] { display: none; }
 
-#sign-up-fields { display: grid; gap: 18px; }
+#sign-up-fields, #reset-fields { display: grid; gap: 18px; }
+
+.gate-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+}
+
+#gate-links[hidden] { display: none; }
 
 .settings-panel {
   position: absolute;
