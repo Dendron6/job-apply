@@ -4,11 +4,27 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Apply</title>
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("job-apply.theme.v1");
+          var choice = stored === "light" || stored === "dark" ? stored : "auto";
+          var hour = new Date().getHours();
+          var night = hour >= 19 || hour < 7;
+          var systemDark = matchMedia("(prefers-color-scheme: dark)").matches;
+          var theme = choice === "auto" ? (systemDark || night ? "dark" : "light") : choice;
+          document.documentElement.setAttribute("data-theme", theme);
+        } catch (error) {}
+      })();
+    </script>
   </head>
   <body>
     <div class="page">
       <section id="gate" class="gate">
         <div class="gate-card">
+          <div class="gate-tools">
+            <button type="button" class="theme-toggle" data-theme-toggle aria-label="Appearance: Auto">Auto</button>
+          </div>
           <p class="eyebrow">QA Automation</p>
           <h1>Apply</h1>
           <p class="lede">Sign in to open your resume and applications.</p>
@@ -31,6 +47,7 @@
           </p>
         </div>
         <div class="top-actions">
+          <button type="button" class="theme-toggle" data-theme-toggle aria-label="Appearance: Auto">Auto</button>
           <span id="account-label"></span>
           <button type="button" id="sign-out" class="ghost">Sign out</button>
           <button type="button" id="export-data" class="ghost">Export</button>

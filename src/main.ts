@@ -22,6 +22,7 @@ import { resumeFileName, resumePdf } from "./resume-pdf";
 import { profileFromResumeText, profileHasContent } from "./resume-profile";
 import { exportData, importData, loadApplications, loadProfile, saveApplications, saveProfile } from "./storage";
 import "./style.css";
+import { startTheme } from "./theme";
 import { emptyProfile, STATUSES, type Analysis, type Application, type Profile, type Status } from "./types";
 
 const FIELD_IDS = [
@@ -52,6 +53,7 @@ let cloudChain: Promise<void> = Promise.resolve();
 
 const skillInput = byId<HTMLInputElement>("skill-input");
 
+startTheme();
 byId<HTMLInputElement>("gemini-key").value = loadGeminiKey();
 fillSkillList();
 wireEvents();
