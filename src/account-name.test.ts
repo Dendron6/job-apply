@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountName, nameFromMetadata } from "./account-name";
+import { accountName, keepAccountMetadata, nameFromMetadata } from "./account-name";
 
 describe("account name", () => {
   it("joins the first and last name and uses their initials", () => {
@@ -22,5 +22,15 @@ describe("account name", () => {
     expect(nameFromMetadata(undefined)).toEqual({ label: "", initials: "" });
     expect(nameFromMetadata({ first_name: 12 })).toEqual({ label: "", initials: "" });
     expect(nameFromMetadata(undefined, "Denys Khomenko")).toEqual({ label: "Denys Khomenko", initials: "DK" });
+  });
+
+  it("keeps a saved name when a later sign-in event has none", () => {
+    const saved = { first_name: "Denys", last_name: "Khomenko" };
+    expect(keepAccountMetadata(saved, {})).toEqual(saved);
+    expect(keepAccountMetadata(saved, undefined)).toEqual(saved);
+    expect(keepAccountMetadata(saved, { first_name: "Ada", last_name: "Lovelace" })).toEqual({
+      first_name: "Ada",
+      last_name: "Lovelace",
+    });
   });
 });

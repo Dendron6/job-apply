@@ -11,7 +11,7 @@ import {
   signUp,
 } from "./account";
 import { isUuid } from "./account-data";
-import { accountName, nameFromMetadata } from "./account-name";
+import { accountName, keepAccountMetadata, nameFromMetadata } from "./account-name";
 import { supabase } from "./supabase";
 import { analyze, catalogLabels } from "./ats";
 import { bookmarkletHref, captureFromHash, fieldsFromCapture } from "./capture";
@@ -840,7 +840,7 @@ function showWorkspace(signedIn: boolean): void {
 }
 
 function showAccountChip(fallback = ""): void {
-  const name = nameFromMetadata(accountMetadata, fallback);
+  const name = nameFromMetadata(accountMetadata, fallback || accountDisplayName);
   accountDisplayName = name.label;
   byId("account-avatar").textContent = name.initials;
   const label = byId("account-name");
@@ -868,6 +868,7 @@ async function applySession(
   if (!session) {
     showWorkspace(false);
     accountMetadata = undefined;
+    accountDisplayName = "";
     showAccountChip();
     if (!accountUserId) return;
     accountUserId = null;
@@ -883,8 +884,8 @@ async function applySession(
     return;
   }
   showWorkspace(true);
-  accountMetadata = session.user.user_metadata;
-  showAccountChip();
+  accountMetadata = keepAccountMetadata(accountMetadata, session.user.user_metadata);
+  showAccountChip(readProfile().fullName);
   byId("account-label").textContent = session.user.email ?? "Signed in";
   if (accountUserId === session.user.id) return;
   accountUserId = session.user.id;

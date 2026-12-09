@@ -8,6 +8,15 @@ export function accountName(firstName: string, lastName: string): AccountName {
   return { label, initials };
 }
 
+export function keepAccountMetadata(
+  current: Record<string, unknown> | undefined,
+  next: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (nameFromMetadata(next).label) return next;
+  if (nameFromMetadata(current).label) return current;
+  return next ?? current;
+}
+
 export function nameFromMetadata(metadata: Record<string, unknown> | undefined, fallback = ""): AccountName {
   const named = accountName(text(metadata?.first_name), text(metadata?.last_name));
   if (named.label) return named;
