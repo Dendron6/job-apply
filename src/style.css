@@ -21,6 +21,7 @@
   --primary-hover: #ff8c7a;
   --toast-bg: #333949;
   --toast-ink: #f2f7e3;
+  --gate-shadow: 0 18px 46px rgba(51, 57, 73, 0.16);
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.2 6 6.2 11 1.2' fill='none' stroke='%23333949' stroke-width='1.6' stroke-linejoin='miter'/%3E%3C/svg%3E");
 }
 
@@ -47,6 +48,7 @@
   --primary-hover: #ff8c7a;
   --toast-bg: #f2f7e3;
   --toast-ink: #333949;
+  --gate-shadow: 0 22px 54px rgba(12, 14, 22, 0.46);
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.2 6 6.2 11 1.2' fill='none' stroke='%23f2f7e3' stroke-width='1.6' stroke-linejoin='miter'/%3E%3C/svg%3E");
 }
 
@@ -123,6 +125,7 @@ button { cursor: pointer; }
   width: min(100%, 400px);
   background: var(--paper);
   border: 1px solid var(--line);
+  box-shadow: var(--gate-shadow);
   padding: 48px 40px 40px;
 }
 
@@ -142,6 +145,32 @@ button { cursor: pointer; }
 }
 
 .gate-form input:focus { border-color: var(--focus); }
+
+.secret { position: relative; display: block; }
+
+.gate-form .secret input { padding-right: 46px; }
+
+.secret-toggle {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  width: 42px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 0;
+}
+
+.secret-toggle:hover { color: var(--ink); }
+
+.secret-toggle .eye-shut { display: none; }
+
+.secret-toggle[aria-pressed="true"] .eye-open { display: none; }
+
+.secret-toggle[aria-pressed="true"] .eye-shut { display: block; }
 
 .settings {
   position: fixed;

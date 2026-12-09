@@ -84,6 +84,7 @@ applyIncomingJob();
 void startAccount();
 
 function wireEvents(): void {
+  wireSecretToggles();
   byId<HTMLFormElement>("profile-form").addEventListener("submit", (event) => event.preventDefault());
   byId<HTMLFormElement>("job-form").addEventListener("submit", (event) => event.preventDefault());
   byId<HTMLFormElement>("profile-form").addEventListener("input", (event) => {
@@ -1133,6 +1134,19 @@ async function startAccount(): Promise<void> {
     if (choosingPassword || entering) return;
     if (event === "SIGNED_IN" || event === "SIGNED_OUT") void applySession(session);
   });
+}
+
+function wireSecretToggles(): void {
+  for (const button of document.querySelectorAll<HTMLButtonElement>(".secret-toggle")) {
+    button.addEventListener("click", () => {
+      const input = button.parentElement?.querySelector("input");
+      if (!(input instanceof HTMLInputElement)) return;
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      button.setAttribute("aria-pressed", String(show));
+      button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+    });
+  }
 }
 
 function showWorkspace(signedIn: boolean): void {
