@@ -218,6 +218,7 @@ async function tailorCurrentJob(): Promise<void> {
   tailoring = true;
   button.disabled = true;
   button.textContent = "Tailoring…";
+  setTailorOverlay(true);
   try {
     const draft = await tailorResume(
       profile,
@@ -239,7 +240,13 @@ async function tailorCurrentJob(): Promise<void> {
     tailoring = false;
     button.disabled = false;
     button.textContent = "Tailor resume";
+    setTailorOverlay(false);
   }
+}
+
+function setTailorOverlay(active: boolean): void {
+  byId("tailor-overlay").hidden = !active;
+  document.documentElement.classList.toggle("is-tailoring", active);
 }
 
 function clearTailor(): void {
