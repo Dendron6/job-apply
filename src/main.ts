@@ -58,6 +58,10 @@ let cloudChain: Promise<void> = Promise.resolve();
 
 const skillInput = byId<HTMLInputElement>("skill-input");
 
+const BOOKMARK_DRAGGED_KEY = "job-apply.bookmark-dragged.v1";
+const BOOKMARK_HINT = "Drag this up to the bookmarks bar. On a job page, click it.";
+const BOOKMARK_HINT_DONE = "Now click it on an open job page.";
+
 startTheme();
 byId<HTMLInputElement>("gemini-key").value = loadGeminiKey();
 fillSkillList();
@@ -151,10 +155,26 @@ function closeSettings(): void {
 
 function installBookmark(): void {
   const link = byId<HTMLAnchorElement>("send-bookmark");
+  const hint = byId("bookmark-hint");
   link.href = bookmarkletHref(location.href);
+  const markDragged = () => {
+    hint.textContent = BOOKMARK_HINT_DONE;
+    try {
+      localStorage.setItem(BOOKMARK_DRAGGED_KEY, "1");
+    } catch {
+      return;
+    }
+  };
+  try {
+    if (localStorage.getItem(BOOKMARK_DRAGGED_KEY) === "1") hint.textContent = BOOKMARK_HINT_DONE;
+    else hint.textContent = BOOKMARK_HINT;
+  } catch {
+    hint.textContent = BOOKMARK_HINT;
+  }
+  link.addEventListener("dragstart", markDragged);
   link.addEventListener("click", (event) => {
     event.preventDefault();
-    toast("Drag this link to the bookmarks bar, then open a job page and click it");
+    toast("Drag this up to the bookmarks bar, then click it on a job page");
   });
 }
 

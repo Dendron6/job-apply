@@ -405,7 +405,33 @@ input:focus, textarea:focus, select:focus {
 
 .note { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
 
-#send-bookmark, #gemini-key-link { color: var(--link); }
+.bookmark {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.bookmark-tab {
+  display: inline-block;
+  background: var(--primary);
+  color: var(--primary-ink);
+  padding: 10px 16px;
+  text-decoration: none;
+  cursor: grab;
+  transition: transform 160ms ease;
+}
+
+.bookmark-tab:hover { transform: translateY(-4px); }
+
+.bookmark-tab:active {
+  cursor: grabbing;
+  transform: translateY(-2px);
+}
+
+.bookmark .note { margin: 0; }
+
+#gemini-key-link { color: var(--link); }
 
 .tailor-preview {
   display: grid;

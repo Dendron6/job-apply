@@ -114,13 +114,16 @@
           <div class="panel-head">
             <h2>Job</h2>
           </div>
+          <div class="bookmark">
+            <a id="send-bookmark" class="bookmark-tab">Send to Easy Apply</a>
+            <p id="bookmark-hint" class="note">Drag this up to the bookmarks bar. On a job page, click it.</p>
+          </div>
           <form id="job-form">
             <div class="split">
               <label>Company <input id="company" /></label>
               <label>Role <input id="role" /></label>
             </div>
             <label>Job link <input id="url" type="url" placeholder="https://" /></label>
-            <p class="note">On an open job page, click <a id="send-bookmark">Send to Easy Apply</a>. Drag that link to the bookmarks bar once.</p>
             <label>Description <textarea id="jd" rows="12" placeholder="Paste the full job description"></textarea></label>
             <div class="row-actions">
               <button type="button" id="analyze" class="primary">Analyze job</button>
