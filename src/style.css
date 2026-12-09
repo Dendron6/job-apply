@@ -25,27 +25,27 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #2c2a27;
-  --paper: #38352f;
-  --ink: #ece8e1;
-  --muted: #a8a196;
-  --line: #4e4a44;
-  --field: #312e29;
-  --control: #38352f;
-  --accent: #ece8e1;
-  --link: #d9d2c6;
-  --focus: #e6e0d6;
-  --good: #ece8e1;
-  --good-soft: #433f39;
-  --clay: #d4a297;
-  --clay-soft: #433632;
-  --clay-line: #5c463f;
-  --soft: #433f39;
-  --primary: #e6e0d6;
-  --primary-ink: #2c2a27;
-  --primary-hover: #f3efe7;
-  --toast-bg: #ece8e1;
-  --toast-ink: #2c2a27;
+  --bg: #2a3142;
+  --paper: #343c50;
+  --ink: #f4f1e6;
+  --muted: #b7c4c0;
+  --line: #46506a;
+  --field: #2e3648;
+  --control: #343c50;
+  --accent: #f4f1e6;
+  --link: #8fd4c4;
+  --focus: #a8e0d0;
+  --good: #f4f1e6;
+  --good-soft: #2f3d3c;
+  --clay: #f07a6a;
+  --clay-soft: #3f3034;
+  --clay-line: #6e4644;
+  --soft: #3d465c;
+  --primary: #f07a6a;
+  --primary-ink: #2a3142;
+  --primary-hover: #f48f82;
+  --toast-bg: #f4f1e6;
+  --toast-ink: #2a3142;
 }
 
 * { box-sizing: border-box; }
