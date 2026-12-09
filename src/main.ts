@@ -47,6 +47,9 @@ let lastAnalysis: Analysis | null = null;
 let toastTimer = 0;
 let saving = false;
 let tailoring = false;
+let action: "analyze" | "tailor" | "save" | null = null;
+let analyzeGeneration = 0;
+const ACTION_HOLD_MS = 1500;
 let tailorGeneration = 0;
 let tailoredDraft: TailorDraft | null = null;
 let accountUserId: string | null = null;
@@ -100,7 +103,9 @@ function wireEvents(): void {
   byId<HTMLInputElement>("gemini-key").addEventListener("input", () => {
     saveGeminiKey(byId<HTMLInputElement>("gemini-key").value);
   });
-  byId("analyze").addEventListener("click", runAnalysis);
+  byId("analyze").addEventListener("click", () => {
+    void runAnalysis();
+  });
   byId("tailor").addEventListener("click", () => {
     void tailorCurrentJob();
   });
@@ -134,7 +139,7 @@ function wireEvents(): void {
     }
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
-      runAnalysis();
+      void runAnalysis();
     }
   });
   document.addEventListener("click", (event) => {
@@ -226,18 +231,31 @@ function applyIncomingJob(): void {
 function scoreOpenJob(): void {
   const description = byId<HTMLTextAreaElement>("jd").value.trim();
   if (!description || !profileHasContent(readProfile())) return;
-  runAnalysis();
+  void runAnalysis();
 }
 
-function runAnalysis(): void {
-  commitSkillInput(true);
-  const analysis = analyze(readProfile(), byId<HTMLTextAreaElement>("jd").value);
-  lastAnalysis = analysis;
-  renderAnalysis(analysis);
+async function runAnalysis(): Promise<void> {
+  if (action === "tailor" || action === "save") return;
+  const generation = ++analyzeGeneration;
+  action = "analyze";
+  try {
+    commitSkillInput(true);
+    const analysis = analyze(readProfile(), byId<HTMLTextAreaElement>("jd").value);
+    byId("result").hidden = true;
+    showAction("Analyzing", "Comparing the resume with this job.");
+    await wait(ACTION_HOLD_MS);
+    if (generation !== analyzeGeneration) return;
+    lastAnalysis = analysis;
+    renderAnalysis(analysis);
+  } finally {
+    if (generation !== analyzeGeneration || action !== "analyze") return;
+    action = null;
+    hideAction();
+  }
 }
 
 async function tailorCurrentJob(): Promise<void> {
-  if (tailoring) return;
+  if (tailoring || action) return;
   commitSkillInput(true);
   const profile = readProfile();
   if (!profileHasContent(profile)) {
@@ -252,9 +270,10 @@ async function tailorCurrentJob(): Promise<void> {
   const generation = ++tailorGeneration;
   const button = byId<HTMLButtonElement>("tailor");
   tailoring = true;
+  action = "tailor";
   button.disabled = true;
   button.textContent = "Tailoring…";
-  setTailorOverlay(true);
+  showAction("Tailoring", "Wait until this finishes.");
   try {
     const draft = await tailorResume(
       profile,
@@ -271,14 +290,30 @@ async function tailorCurrentJob(): Promise<void> {
     tailoring = false;
     button.disabled = false;
     button.textContent = "Tailor resume";
-    setTailorOverlay(false);
+    if (action === "tailor") {
+      action = null;
+      hideAction();
+    }
   }
 }
 
-function setTailorOverlay(active: boolean): void {
-  if (active) closeBookmark();
-  byId("tailor-overlay").hidden = !active;
-  document.documentElement.classList.toggle("is-tailoring", active);
+function showAction(title: string, note: string): void {
+  closeBookmark();
+  byId("busy-title").textContent = title;
+  byId("busy-note").textContent = note;
+  byId("tailor-overlay").hidden = false;
+  document.documentElement.classList.add("is-tailoring");
+}
+
+function hideAction(): void {
+  byId("tailor-overlay").hidden = true;
+  document.documentElement.classList.remove("is-tailoring");
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
 }
 
 function clearTailor(): void {
@@ -557,21 +592,25 @@ function tagBlock(title: string, labels: string[], className: string): HTMLEleme
 }
 
 async function saveApplication(): Promise<void> {
-  if (saving) return;
+  if (saving || action) return;
+  commitSkillInput(true);
+  const company = value("company").trim();
+  const role = value("role").trim();
+  if (!company && !role) {
+    toast("Enter a company or role title");
+    return;
+  }
+  const profile = readProfile();
+  if (tailoredDraft && tailoredDraft.addedSkills.length > 0) {
+    toast(`This draft adds ${formatAdded(tailoredDraft.addedSkills)}, which is not in the profile. Discard it or tailor again.`);
+    return;
+  }
   saving = true;
+  action = "save";
+  showAction("Adding", "Saving this application.");
+  const started = performance.now();
+  let message = "";
   try {
-    commitSkillInput(true);
-    const company = value("company").trim();
-    const role = value("role").trim();
-    if (!company && !role) {
-      toast("Enter a company or role title");
-      return;
-    }
-    const profile = readProfile();
-    if (tailoredDraft && tailoredDraft.addedSkills.length > 0) {
-      toast(`This draft adds ${formatAdded(tailoredDraft.addedSkills)}, which is not in the profile. Discard it or tailor again.`);
-      return;
-    }
     const resumeProfile = tailoredDraft?.profile ?? profile;
     const description = byId<HTMLTextAreaElement>("jd").value;
     const analysis = analyze(profile, description);
@@ -598,22 +637,30 @@ async function saveApplication(): Promise<void> {
         if (accountUserId) await saveCloudResume(accountUserId, application.id, bytes);
       } catch {
         application.resumeName = "";
-        toast("Application added, but the resume PDF could not be stored");
+        message = "Application added, but the resume PDF could not be stored";
       }
     }
     applications = [application, ...applications];
     persistApplications();
     renderApplications();
-    if (!application.resumeName && profileHasContent(resumeProfile)) return;
-    clearTailor();
-    if (!application.resumeName) {
-      toast("Application added. Fill in the profile to save a resume PDF.");
-      return;
+    if (application.resumeName || !profileHasContent(resumeProfile)) {
+      clearTailor();
+      message = !application.resumeName
+        ? "Application added. Fill in the profile to save a resume PDF."
+        : usedTailor
+          ? "Application added. Tailored resume PDF saved."
+          : "Application added. Resume PDF saved.";
     }
-    toast(usedTailor ? "Application added. Tailored resume PDF saved." : "Application added. Resume PDF saved.");
+    const remaining = ACTION_HOLD_MS - (performance.now() - started);
+    if (remaining > 0) await wait(remaining);
   } finally {
     saving = false;
+    if (action === "save") {
+      action = null;
+      hideAction();
+    }
   }
+  if (message) toast(message);
 }
 
 function renderApplications(): void {
