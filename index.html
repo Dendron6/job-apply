@@ -48,6 +48,16 @@
             </div>
             <p class="note">Dark when the browser is dark, or from 7pm to 7am.</p>
           </div>
+          <div class="settings-block">
+            <label class="switch-row">
+              <span>Statistics</span>
+              <span class="switch">
+                <input id="show-stats" type="checkbox" role="switch" checked />
+                <span class="switch-thumb" aria-hidden="true"></span>
+              </span>
+            </label>
+            <p class="note">Show the charts under the application list.</p>
+          </div>
           <div id="settings-account" class="settings-block">
             <label>Gemini API key
               <input id="gemini-key" type="password" autocomplete="off" spellcheck="false" placeholder="From Google AI Studio" />
@@ -260,6 +270,39 @@
           </div>
         </div>
       </section>
+
+      <section id="stats" class="panel stats" aria-labelledby="stats-title">
+        <h2 id="stats-title">Statistics</h2>
+        <p id="stats-empty" class="empty">Add an application to see statistics.</p>
+        <div id="stats-body" class="stats-grid" hidden>
+          <article class="stat-card">
+            <h3>Status</h3>
+            <div id="stats-status" class="bars"></div>
+          </article>
+          <article class="stat-card">
+            <h3>By week</h3>
+            <div id="stats-weeks" class="bars"></div>
+          </article>
+          <article class="stat-card">
+            <h3>Responses</h3>
+            <p id="stats-response-value" class="stat-value"></p>
+            <p id="stats-response-note" class="stat-note"></p>
+            <div id="stats-response-bar" class="split-track" hidden></div>
+          </article>
+          <article class="stat-card">
+            <h3>Tailor</h3>
+            <p id="stats-tailor-value" class="stat-value"></p>
+            <p id="stats-tailor-note" class="stat-note"></p>
+            <div id="stats-tailor-bar" class="split-track" hidden></div>
+          </article>
+          <article class="stat-card stat-card-wide">
+            <h3>Score by status</h3>
+            <p class="stat-legend"><span class="swatch"></span>Original<span class="swatch tailored"></span>Tailored</p>
+            <div id="stats-scores" class="bars"></div>
+            <p id="stats-scores-empty" class="stat-note" hidden>No scores yet.</p>
+          </article>
+        </div>
+      </section>
       </div>
     </div>
     <div id="toast" role="status"></div>
@@ -277,6 +320,7 @@
           </div>
         </div>
         <p id="review-warning" class="warning" hidden></p>
+        <div id="added-skills" class="added-skills" hidden></div>
         <article id="review-resume" class="resume-sheet"></article>
         <div class="review-actions">
           <button type="button" id="reject-tailor" class="ghost">Reject</button>

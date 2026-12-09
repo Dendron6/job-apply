@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { draftFromModel, tailorPrompt, tailorResume, TailorError } from "./gemini";
+import { approveAddedSkills, draftFromModel, tailorPrompt, tailorResume, TailorError } from "./gemini";
 import { emptyProfile, type Profile } from "./types";
 
 function profile(patch: Partial<Profile> = {}): Profile {
@@ -41,6 +41,21 @@ describe("gemini tailor", () => {
     expect(draft.profile.education).toBe("State University");
     expect(draft.profile.summary).toContain("CSS");
     expect(draft.addedSkills).toEqual(["CSS"]);
+  });
+
+  it("adds an approved skill to the draft resume and leaves the rest pending", () => {
+    const draft = draftFromModel(
+      profile(),
+      JSON.stringify({
+        summary: "QA engineer using Playwright, SQL, and CSS.",
+        experience: "03/2021 - 03/2024 QA Engineer, Acme, Boston\n- Automated UI checks with Playwright.",
+      }),
+    );
+    const approved = approveAddedSkills(draft, ["CSS"]);
+    expect(approved.profile.skills).toEqual(["Playwright", "SQL", "CSS"]);
+    expect(approved.addedSkills).toEqual([]);
+    expect(draft.profile.skills).toEqual(["Playwright", "SQL"]);
+    expect(approveAddedSkills(draft, []).addedSkills).toEqual(["CSS"]);
   });
 
   it("accepts wording that stays inside the profile", () => {

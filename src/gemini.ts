@@ -113,6 +113,20 @@ export function draftFromModel(profile: Profile, raw: string): TailorDraft {
   return { profile: next, addedSkills };
 }
 
+export function approveAddedSkills(draft: TailorDraft, approved: readonly string[]): TailorDraft {
+  const allowed = new Set(approved.map((skill) => skill.toLowerCase()));
+  const included = draft.addedSkills.filter((skill) => allowed.has(skill.toLowerCase()));
+  const pending = draft.addedSkills.filter((skill) => !allowed.has(skill.toLowerCase()));
+  return { profile: profileWithSkills(draft.profile, included), addedSkills: pending };
+}
+
+function profileWithSkills(profile: Profile, skills: readonly string[]): Profile {
+  const existing = new Set(profile.skills.map((skill) => skill.toLowerCase()));
+  const extra = skills.filter((skill) => skill.trim() && !existing.has(skill.toLowerCase()));
+  if (extra.length === 0) return profile;
+  return { ...profile, skills: [...profile.skills, ...extra] };
+}
+
 export function readTailorJson(raw: string): { summary: string; experience: string } {
   const start = raw.indexOf("{");
   const end = raw.lastIndexOf("}");
