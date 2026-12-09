@@ -343,7 +343,9 @@ async function saveApplication(): Promise<void> {
       return;
     }
     const resumeProfile = tailoredDraft?.profile ?? profile;
-    const analysis = lastAnalysis ?? analyze(profile, byId<HTMLTextAreaElement>("jd").value);
+    const description = byId<HTMLTextAreaElement>("jd").value;
+    const analysis = analyze(profile, description);
+    const tailoredAnalysis = tailoredDraft ? analyze(resumeProfile, description) : null;
     const application: Application = {
       id: createId(),
       company,
@@ -352,6 +354,7 @@ async function saveApplication(): Promise<void> {
       status: byId<HTMLSelectElement>("status").value as Status,
       createdAt: new Date().toISOString(),
       score: analysis.score,
+      tailoredScore: tailoredAnalysis?.score ?? null,
       notes: value("notes").trim(),
       headline: tailoredHeadline(profile, analysis),
       resumeName: "",
@@ -399,6 +402,7 @@ function applicationRow(application: Application): HTMLTableRowElement {
   row.append(companyCell(application));
   row.append(cell(application.role || "—"));
   row.append(scoreCell(application.score));
+  row.append(scoreCell(application.tailoredScore));
 
   const statusCell = document.createElement("td");
   const select = document.createElement("select");

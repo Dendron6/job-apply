@@ -13,6 +13,7 @@ function application(): Application {
     status: "applied",
     createdAt: "2026-12-08T00:00:00.000Z",
     score: 80,
+    tailoredScore: 92,
     notes: "Call",
     headline: "QA",
     resumeName: "Ada.pdf",
@@ -31,6 +32,8 @@ describe("account rows", () => {
     const row = applicationToRow(userId, application());
     expect(row.user_id).toBe(userId);
     expect(applicationFromRow(row)?.company).toBe("Troy Web");
+    expect(applicationFromRow(row)?.tailoredScore).toBe(92);
+    expect(applicationFromRow({ ...row, tailored_score: null })?.tailoredScore).toBeNull();
     expect(applicationFromRow({ ...row, id: "app-1" })).toBeNull();
     expect(isUuid(application().id)).toBe(true);
   });

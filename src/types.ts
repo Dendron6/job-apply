@@ -45,6 +45,7 @@ export type Application = {
   status: Status;
   createdAt: string;
   score: number | null;
+  tailoredScore: number | null;
   notes: string;
   headline: string;
   resumeName: string;

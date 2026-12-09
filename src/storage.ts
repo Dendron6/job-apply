@@ -95,6 +95,7 @@ function sanitizeApplication(value: unknown): Application | null {
     status,
     createdAt: typeof raw.createdAt === "string" ? raw.createdAt : new Date().toISOString(),
     score: typeof raw.score === "number" ? raw.score : null,
+    tailoredScore: typeof raw.tailoredScore === "number" ? raw.tailoredScore : null,
     notes: typeof raw.notes === "string" ? raw.notes : "",
     headline: typeof raw.headline === "string" ? raw.headline : "",
     resumeName: typeof raw.resumeName === "string" ? raw.resumeName : "",
