@@ -20,6 +20,7 @@ import { textFromPdf } from "./pdf-text";
 import { coverLetter, resumeText, tailoredHeadline } from "./resume";
 import { allResumes, clearResumes, decodeBytes, deleteResume, encodeBytes, getResume, putResume } from "./resume-files";
 import { resumeFileName, resumePdf } from "./resume-pdf";
+import { scoreColor } from "./score-color";
 import { profileFromResumeText, profileHasContent } from "./resume-profile";
 import { exportData, importData, loadApplications, loadProfile, saveApplications, saveProfile } from "./storage";
 import "./style.css";
@@ -727,11 +728,6 @@ function scoreCell(score: number | null): HTMLTableCellElement {
   const item = cell(score === null ? "—" : `${score}%`);
   if (score !== null) item.style.color = scoreColor(score);
   return item;
-}
-
-function scoreColor(score: number): string {
-  const hue = Math.round((Math.min(100, Math.max(0, score)) / 100) * 120);
-  return `hsl(${hue} 68% 34%)`;
 }
 
 function cell(text: string): HTMLTableCellElement {
