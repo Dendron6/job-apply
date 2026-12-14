@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { approveAddedSkills, draftFromModel, reviewFromModel, reviewPrompt, reviewResume, tailorPrompt, tailorResume, TailorError, testGeminiKey, thinkingLevel } from "./gemini";
+import { approveAddedSkills, draftFromModel, geminiModel, reviewFromModel, reviewPrompt, reviewResume, tailorPrompt, tailorResume, TailorError, testGeminiKey, thinkingLevel } from "./gemini";
 import { emptyProfile, type Profile } from "./types";
 
 function profile(patch: Partial<Profile> = {}): Profile {
@@ -131,7 +131,7 @@ describe("gemini key test", () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => new Response("{}", { status: 200 }));
     await testGeminiKey(" key ", fetchImpl);
     const [url, init] = fetchImpl.mock.calls[0];
-    expect(String(url)).toMatch(/\/models\/gemini-[\w.-]+$/);
+    expect(String(url)).toMatch(/\/models\/gemini-3\.8-flash$/);
     expect(init?.body).toBeUndefined();
     expect((init?.headers as Record<string, string>)["x-goog-api-key"]).toBe("key");
   });
@@ -141,6 +141,13 @@ describe("gemini key test", () => {
       return new Response(JSON.stringify({ error: { message: "API key not valid. Please pass a valid API key." } }), { status: 400 });
     });
     await expect(testGeminiKey("bad", fetchImpl)).rejects.toThrow("This Gemini key was rejected");
+  });
+
+  it("checks the chosen model", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response("{}", { status: 200 }));
+    await testGeminiKey("key", fetchImpl, "gemini-3.5-flash-lite");
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain("/models/gemini-3.5-flash-lite");
+    expect(fetchImpl.mock.calls[0]?.[1]?.body).toBeUndefined();
   });
 
   it("needs a key", async () => {
@@ -224,6 +231,12 @@ describe("gemini review", () => {
     expect(thinkingLevel(null)).toBe("low");
     expect(thinkingLevel("medium")).toBe("medium");
     expect(thinkingLevel("minimal")).toBe("low");
+    expect(geminiModel(null)).toBe("gemini-3.8-flash");
+    expect(geminiModel("gemini-4-hydrogen")).toBe("gemini-4-hydrogen");
+    expect(geminiModel("gemini-3.6-flash")).toBe("gemini-3.6-flash");
+    expect(geminiModel("gemini-2.5-pro")).toBe("gemini-3.8-flash");
+    await reviewResume(profile(), { company: "Acme", role: "QA", description: "Playwright" }, "test-key", fetchImpl, "low", "gemini-3.6-flash");
+    expect(String(fetchImpl.mock.calls[1]?.[0])).toContain("gemini-3.6-flash");
     expect(String(fetchImpl.mock.calls[0]?.[1]?.body)).toContain('"thinkingLevel":"high"');
   });
 });

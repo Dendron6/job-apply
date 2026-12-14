@@ -1,13 +1,18 @@
 import { catalogMentions } from "./ats";
 import type { Profile } from "./types";
 
-export const GEMINI_MODEL = "gemini-3.8-flash";
+export const GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"] as const;
+export type GeminiModel = (typeof GEMINI_MODELS)[number];
+export const GEMINI_MODEL: GeminiModel = "gemini-3.8-flash";
 const KEY_STORAGE = "job-apply.gemini-key.v1";
 const THINKING_STORAGE = "job-apply.gemini-thinking.v1";
+const MODEL_STORAGE = "job-apply.gemini-model.v1";
 
 export type ThinkingLevel = "low" | "medium" | "high";
-const MODEL_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}`;
-const ENDPOINT = `${MODEL_URL}:generateContent`;
+
+function modelUrl(model: GeminiModel): string {
+  return `https://generativelanguage.googleapis.com/v1beta/models/${model}`;
+}
 
 export class TailorError extends Error {
   constructor(message: string) {
@@ -50,12 +55,28 @@ export function removeGeminiKey(): void {
   localStorage.removeItem(KEY_STORAGE);
 }
 
-export async function testGeminiKey(apiKey: string, fetchImpl: typeof fetch = fetch): Promise<void> {
+export function geminiModel(value: string | null): GeminiModel {
+  return (GEMINI_MODELS as readonly string[]).includes(value ?? "") ? (value as GeminiModel) : GEMINI_MODEL;
+}
+
+export function loadGeminiModel(): GeminiModel {
+  try {
+    return geminiModel(localStorage.getItem(MODEL_STORAGE));
+  } catch {
+    return GEMINI_MODEL;
+  }
+}
+
+export function saveGeminiModel(model: GeminiModel): void {
+  localStorage.setItem(MODEL_STORAGE, model);
+}
+
+export async function testGeminiKey(apiKey: string, fetchImpl: typeof fetch = fetch, model: GeminiModel = GEMINI_MODEL): Promise<void> {
   const key = apiKey.trim();
   if (!key) throw new TailorError("Paste a Gemini API key first.");
   let response: Response;
   try {
-    response = await fetchImpl(MODEL_URL, { headers: { "x-goog-api-key": key } });
+    response = await fetchImpl(modelUrl(geminiModel(model)), { headers: { "x-goog-api-key": key } });
   } catch {
     throw new TailorError("The browser could not reach Gemini.");
   }
@@ -127,6 +148,7 @@ export async function tailorResume(
   apiKey: string,
   fetchImpl: typeof fetch = fetch,
   thinking: ThinkingLevel = "low",
+  model: GeminiModel = GEMINI_MODEL,
 ): Promise<TailorDraft> {
   if (!job.description.trim()) throw new TailorError("Paste the job description first.");
   const text = await generateJson(
@@ -145,6 +167,7 @@ export async function tailorResume(
     thinking,
     fetchImpl,
     "Gemini returned an empty resume.",
+    model,
   );
   return draftFromModel(profile, text);
 }
@@ -155,6 +178,7 @@ export async function reviewResume(
   apiKey: string,
   fetchImpl: typeof fetch = fetch,
   thinking: ThinkingLevel = "low",
+  model: GeminiModel = GEMINI_MODEL,
 ): Promise<AtsReview> {
   if (!job.description.trim()) throw new TailorError("Paste the job description first.");
   const text = await generateJson(
@@ -175,6 +199,7 @@ export async function reviewResume(
     thinking,
     fetchImpl,
     "Gemini returned an empty review.",
+    model,
   );
   return reviewFromModel(text);
 }
@@ -252,13 +277,14 @@ async function generateJson(
   thinking: ThinkingLevel,
   fetchImpl: typeof fetch,
   emptyMessage: string,
+  model: GeminiModel,
 ): Promise<string> {
   const key = apiKey.trim();
   if (!key) throw new TailorError("Paste a Gemini API key first.");
 
   let response: Response;
   try {
-    response = await fetchImpl(ENDPOINT, {
+    response = await fetchImpl(`${modelUrl(geminiModel(model))}:generateContent`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

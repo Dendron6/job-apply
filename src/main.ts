@@ -18,7 +18,7 @@ import { accountName, keepAccountMetadata, nameFromMetadata } from "./account-na
 import { supabase } from "./supabase";
 import { analyze, catalogLabels } from "./ats";
 import { bookmarkletHref, captureFromHash, fieldsFromCapture } from "./capture";
-import { approveAddedSkills, loadGeminiKey, loadThinkingLevel, removeGeminiKey, reviewResume, saveGeminiKey, saveThinkingLevel, tailorResume, TailorError, testGeminiKey, thinkingLevel, type AtsReview, type TailorDraft, type ThinkingLevel } from "./gemini";
+import { approveAddedSkills, geminiModel, loadGeminiKey, loadGeminiModel, loadThinkingLevel, removeGeminiKey, reviewResume, saveGeminiKey, saveGeminiModel, saveThinkingLevel, tailorResume, TailorError, testGeminiKey, thinkingLevel, type AtsReview, type GeminiModel, type TailorDraft, type ThinkingLevel } from "./gemini";
 import {
   ACCENT_STORAGE_KEY,
   accentChoice,
@@ -265,6 +265,7 @@ function wireSettings(): void {
     applyStatsVisible(statsToggle.checked);
   });
   applyThinkingChoice(loadThinkingLevel());
+  applyModelChoice(loadGeminiModel());
   applyAccentChoice(accentChoice(readPreference(ACCENT_STORAGE_KEY)));
   applyDensityChoice(densityChoice(readPreference(DENSITY_STORAGE_KEY)));
   const defaultStatus = byId<HTMLSelectElement>("default-status");
@@ -294,6 +295,16 @@ function wireSettings(): void {
       const level = thinkingLevel(thinking.dataset.thinking ?? null);
       saveThinkingLevel(level);
       applyThinkingChoice(level);
+    }
+    const model = target.closest<HTMLButtonElement>("[data-model]");
+    if (model) {
+      const choice = geminiModel(model.dataset.model ?? null);
+      saveGeminiModel(choice);
+      applyModelChoice(choice);
+      if (keyCheck === "ok" || keyCheck === "failed") {
+        keyCheck = "idle";
+        renderKeyStatus();
+      }
     }
     const accent = target.closest<HTMLButtonElement>("[data-accent-choice]");
     if (accent) {
@@ -417,7 +428,7 @@ async function checkGeminiKey(): Promise<void> {
   keyCheck = "checking";
   renderKeyStatus();
   try {
-    await testGeminiKey(key);
+    await testGeminiKey(key, fetch, loadGeminiModel());
     if (byId<HTMLInputElement>("gemini-key").value !== key) return;
     keyCheck = "ok";
     toast("The Gemini key works");
@@ -460,6 +471,12 @@ function applyStatsVisible(visible: boolean): void {
 function applyThinkingChoice(level: ThinkingLevel): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-thinking]")) {
     button.setAttribute("aria-pressed", String(button.dataset.thinking === level));
+  }
+}
+
+function applyModelChoice(model: GeminiModel): void {
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-model]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.model === model));
   }
 }
 
@@ -583,6 +600,7 @@ async function tailorCurrentJob(): Promise<void> {
       byId<HTMLInputElement>("gemini-key").value,
       fetch,
       loadThinkingLevel(),
+      loadGeminiModel(),
     );
     if (generation !== tailorGeneration) return;
     keptDraft = tailorAccepted ? tailoredDraft : null;
@@ -1092,6 +1110,7 @@ async function reviewCurrentJob(): Promise<void> {
       byId<HTMLInputElement>("gemini-key").value,
       fetch,
       loadThinkingLevel(),
+      loadGeminiModel(),
     );
     if (generation !== reviewGeneration) return;
     aiReview = review;

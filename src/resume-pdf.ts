@@ -185,11 +185,6 @@ function numberPages(doc: PDFDocument, font: PDFFont): void {
 function entries(raw: string): Block[] {
   const blocks: Block[] = [];
   let current: Block | null = null;
-  const start = (): Block => {
-    current = { title: [], bullets: [] };
-    blocks.push(current);
-    return current;
-  };
   for (const rawLine of pdfText(raw).split("\n")) {
     const line = rawLine.trim();
     if (!line) {
@@ -197,13 +192,15 @@ function entries(raw: string): Block[] {
       continue;
     }
     const bullet = line.match(/^[-*]\s+(.*)$/);
-    if (bullet) {
-      const block = current ?? start();
-      if (bullet[1]) block.bullets.push(bullet[1]);
-      continue;
+    if (!current || (!bullet && current.bullets.length > 0)) {
+      current = { title: [], bullets: [] };
+      blocks.push(current);
     }
-    if (current?.bullets.length) current = null;
-    (current ?? start()).title.push(line);
+    if (bullet) {
+      if (bullet[1]) current.bullets.push(bullet[1]);
+    } else {
+      current.title.push(line);
+    }
   }
   return blocks.filter((block) => block.title.length > 0 || block.bullets.length > 0);
 }

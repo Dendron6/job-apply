@@ -162,6 +162,18 @@
                 </div>
                 <p class="note">The key stays in this browser. Test key only checks the key with Google and sends no resume text. On the free tier, Google may use the resume text to improve its products. <a id="gemini-key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a free key</a>.</p>
               </div>
+              <div class="settings-row is-model">
+                <div class="settings-text">
+                  <p class="settings-name">Model</p>
+                  <p class="note">4&nbsp;Hydrogen is the strongest. 3.5&nbsp;Lite is the fastest. Test key checks this model.</p>
+                </div>
+                <div class="model-choices" role="group" aria-label="Model">
+                  <button type="button" data-model="gemini-4-hydrogen" aria-pressed="false">4 Hydrogen</button>
+                  <button type="button" data-model="gemini-3.8-flash" aria-pressed="true">3.8 Flash</button>
+                  <button type="button" data-model="gemini-3.6-flash" aria-pressed="false">3.6 Flash</button>
+                  <button type="button" data-model="gemini-3.5-flash-lite" aria-pressed="false">3.5 Lite</button>
+                </div>
+              </div>
               <div class="settings-row">
                 <div class="settings-text">
                   <p class="settings-name">Thinking</p>
@@ -228,7 +240,7 @@
                   <div>
                     <h4>Check the match</h4>
                     <p>Skill match runs in the browser right away. It counts required skills from the description that already appear in the profile. “A or B” counts when the profile has one of them. Years in the description are shown beside the score. The percent counts skills only.</p>
-                    <p>AI review is optional. It sends the resume text and the job to Gemini and returns a second score. It needs the API key from the AI tab.</p>
+                    <p>AI review is optional. It sends the resume text and the job to Gemini and returns a second score. It needs the API key from the AI tab. The model is chosen there too.</p>
                   </div>
                 </li>
                 <li>

@@ -791,7 +791,7 @@ html.is-settings { overflow: hidden; }
 
 .guide-block + .guide-block { padding-top: 14px; }
 
-.theme-choices, .thinking-choices, .density-choices {
+.theme-choices, .thinking-choices, .model-choices, .density-choices {
   flex: none;
   display: grid;
   grid-template-columns: repeat(3, auto);
@@ -804,7 +804,20 @@ html.is-settings { overflow: hidden; }
 
 .density-choices { grid-template-columns: repeat(2, auto); }
 
-.theme-choices button, .thinking-choices button, .density-choices button {
+.settings-row.is-model {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.model-choices {
+  grid-template-columns: repeat(4, max-content);
+  max-width: 100%;
+}
+
+.model-choices button { white-space: nowrap; }
+
+.theme-choices button, .thinking-choices button, .model-choices button, .density-choices button {
   border: 0;
   border-radius: 9px;
   background: transparent;
@@ -815,9 +828,9 @@ html.is-settings { overflow: hidden; }
   transition: background-color 140ms ease, color 140ms ease;
 }
 
-.theme-choices button:hover, .thinking-choices button:hover, .density-choices button:hover { color: var(--ink); }
+.theme-choices button:hover, .thinking-choices button:hover, .model-choices button:hover, .density-choices button:hover { color: var(--ink); }
 
-.theme-choices button[aria-pressed="true"], .thinking-choices button[aria-pressed="true"], .density-choices button[aria-pressed="true"] {
+.theme-choices button[aria-pressed="true"], .thinking-choices button[aria-pressed="true"], .model-choices button[aria-pressed="true"], .density-choices button[aria-pressed="true"] {
   background: var(--control);
   color: var(--ink);
   box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 14%, transparent);
@@ -1940,6 +1953,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   .settings-nav h2 { display: none; }
   .settings-body { padding: 20px; }
   .settings-row { flex-direction: column; align-items: stretch; gap: 12px; }
+  .model-choices { grid-template-columns: repeat(2, max-content); }
   .settings-row.switch-row { flex-direction: row; align-items: center; }
   .account-menu { position: fixed; top: 64px; right: 12px; left: 12px; width: auto; }
 }
