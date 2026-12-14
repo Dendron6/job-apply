@@ -10,6 +10,7 @@ type Fake = {
   property?: string;
   content?: string;
   text?: string;
+  painted?: string;
   html?: string;
   type?: string;
   label?: string;
@@ -25,6 +26,7 @@ function mount(node: Fake, parent: Fake | null = null): void {
 }
 
 function innerText(node: Fake): string {
+  if (node.painted != null) return node.painted;
   return [node.text ?? "", ...(node.children ?? []).map(innerText)].filter(Boolean).join("\n").trim();
 }
 
@@ -102,6 +104,7 @@ function page(title: string, body: Fake) {
       },
       getAttribute: (name: string) => {
         if (name === "aria-label") return node.label ?? null;
+        if (name === "href") return node.href ?? null;
         if (name === "type") return node.type ?? null;
         if (name === "content") return node.content ?? null;
         return null;
@@ -235,6 +238,47 @@ describe("collectJob", () => {
     expect(capture.company).toBe("Acme");
     expect(capture.text).not.toContain("OtherCo");
     expect(capture.text).toContain("Tools by Vendor");
+  });
+
+  it("reads the open LinkedIn job from the company label and the view link", () => {
+    const doc = page("QA Automation Engineer | LinkedIn", {
+      tag: "body",
+      children: [
+        {
+          children: [
+            {
+              tag: "a",
+              href: "https://www.linkedin.com/company/prudentiasciences/life/",
+              label: "Company, Prudentia Sciences.",
+              painted: "P",
+              children: [
+                { tag: "a", href: "https://www.linkedin.com/company/prudentiasciences/life/", text: "Prudentia Sciences" },
+              ],
+            },
+            {
+              tag: "a",
+              href: "https://www.linkedin.com/jobs/view/4463926566/?trackingId=abc",
+              text: "QA Automation Engineer",
+              painted: "Q",
+            },
+            { tag: "a", href: "https://www.linkedin.com/jobs/search-results/?currentJobId=4463926566", text: "Remote" },
+            { tag: "a", href: "https://www.linkedin.com/safety/go/?url=https%3A%2F%2Fjobs.ashbyhq.com", label: "Apply on company website", text: "Apply" },
+            {
+              id: "job-details",
+              children: [
+                { tag: "a", href: "https://www.linkedin.com/company/other/", text: "OtherCo" },
+                { text: longJob },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const capture = collectJob(doc, "https://www.linkedin.com/jobs/search-results/?currentJobId=4463926566&keywords=QA");
+    expect(capture.role).toBe("QA Automation Engineer");
+    expect(capture.company).toBe("Prudentia Sciences");
+    expect(capture.url).toBe("https://www.linkedin.com/jobs/view/4463926566/");
+    expect(capture.text).toContain("Requirements");
   });
 
   it("joins a role and company that LinkedIn splits into single letters", () => {

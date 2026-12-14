@@ -196,12 +196,9 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
     };
     const readLabel = (node: JobEl | null | undefined): string => {
       if (!node) return "";
-      const flat = (node.textContent || "").replace(/\s+/g, " ").trim();
+      const flat = dedupeRepeat((node.textContent || "").replace(/\s+/g, " ").trim());
       const painted = textOf(node);
-      const lines = painted.split("\n").map((line) => line.trim()).filter(Boolean);
-      const singles = lines.filter((line) => [...line].length === 1).length;
-      const split = lines.length >= 3 && singles >= lines.length * 0.6;
-      return shortName(split ? dedupeRepeat(flat) : painted);
+      return shortName(flat.length > firstLine(painted).length ? flat : painted);
     };
     let column: JobEl = chosen;
     let current: JobEl = chosen;
@@ -215,6 +212,31 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
     const companyNode = column.querySelector?.(".job-details-jobs-unified-top-card__company-name, .jobs-unified-top-card__company-name");
     let role = readLabel(titleNode);
     let company = readLabel(companyNode);
+    const anchorText = (node: JobEl): string => dedupeRepeat((node.textContent || "").replace(/\s+/g, " ").trim());
+    const titles: string[] = [];
+    const companies: string[] = [];
+    for (const anchor of nodesOf(column, "a")) {
+      if (inside(anchor, chosen)) continue;
+      const href = anchor.getAttribute?.("href") || "";
+      let path = "";
+      try {
+        path = new URL(href, "https://www.linkedin.com").pathname.replace(/\/$/, "");
+      } catch {
+        path = "";
+      }
+      if (id && path === `/jobs/view/${id}`) {
+        const label = shortName(anchorText(anchor));
+        if (label) titles.push(label);
+      }
+      if (!href.includes("/company/")) continue;
+      const aria = anchor.getAttribute?.("aria-label") || "";
+      if (/logo/i.test(aria)) continue;
+      const fromAria = aria.match(/^Company,\s+(.+?)\.?$/i)?.[1] ?? "";
+      const label = shortName(fromAria || anchorText(anchor));
+      if (label) companies.push(label);
+    }
+    if (titles.length) role = [...titles].sort((a, b) => a.length - b.length)[0] ?? role;
+    if (companies.length) company = [...companies].sort((a, b) => a.length - b.length)[0] ?? company;
     if (!role) {
       for (const heading of nodesOf(column, "h1, h2")) {
         if (inside(heading, chosen)) continue;
