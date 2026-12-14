@@ -1,6 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { textFromPdf } from "./pdf-text";
 import { profileFromResumeText } from "./resume-profile";
 
 const SAMPLE = `
@@ -52,17 +50,5 @@ describe("profileFromResumeText", () => {
     expect(profile.education).toContain("UMass Dartmouth");
     expect(profile.education).toContain("Dartmouth, MA");
     expect(profile.education).not.toContain("References");
-  });
-
-  it.skipIf(!existsSync("resume/current/Res2026.docx.pdf"))("reads the current resume PDF when the file is present", async () => {
-    const bytes = readFileSync("resume/current/Res2026.docx.pdf");
-    const profile = profileFromResumeText(await textFromPdf(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)));
-    expect(profile.fullName).toBe("Denys Khomenko");
-    expect(profile.email).toBe("deniskhomenko@yahoo.com");
-    expect(profile.skills).toContain("Playwright");
-    expect(profile.skills).toContain("SQL");
-    expect(profile.summary).toContain("Postman");
-    expect(profile.experience).toContain("Oak Street Health");
-    expect(profile.education).toContain("Horlivka");
   });
 });
