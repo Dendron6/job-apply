@@ -535,7 +535,8 @@ function closeTailorReview(): void {
 
 function paintScore(node: HTMLElement, score: number | null): void {
   node.textContent = score === null ? "—" : `${score}%`;
-  node.style.color = score === null ? "" : scoreColor(score);
+  if (score === null) node.style.removeProperty("--score");
+  else node.style.setProperty("--score", scoreColor(score));
 }
 
 function setResumeNote(text: string): void {
@@ -800,8 +801,8 @@ function scoreTile(label: string, score: number | null, caption: string): HTMLDi
   fill.className = "score-fill";
   if (score !== null) {
     const color = scoreColor(score);
-    number.style.color = color;
-    fill.style.background = color;
+    number.style.setProperty("--score", color);
+    fill.style.setProperty("--score", color);
     fill.style.width = `${Math.min(100, Math.max(0, score))}%`;
   }
   track.append(fill);
@@ -2023,7 +2024,7 @@ function startGateField(): void {
     }
     const styles = getComputedStyle(document.documentElement);
     const bg = styles.getPropertyValue("--bg").trim();
-    const glow = styles.getPropertyValue("--ink").trim();
+    const glow = styles.getPropertyValue("--glow").trim();
     const primary = styles.getPropertyValue("--primary").trim();
     context.clearRect(0, 0, width, height);
     context.fillStyle = bg;
