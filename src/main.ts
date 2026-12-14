@@ -69,6 +69,7 @@ let tailoredDraft: TailorDraft | null = null;
 let reviewGeneration = 0;
 let aiReview: AtsReview | null = null;
 let aiReviewOfTailored = false;
+let profileEditing = true;
 let accountUserId: string | null = null;
 let accountDisplayName = "";
 let accountMetadata: Record<string, unknown> | undefined;
@@ -94,6 +95,7 @@ wireEvents();
 installBookmark();
 const savedProfile = loadProfile();
 if (profileHasContent(savedProfile)) fillProfile(savedProfile);
+renderProfileSummary();
 applyIncomingJob();
 void startAccount();
 
@@ -105,6 +107,13 @@ function wireEvents(): void {
     if ((event.target as HTMLElement).id === "skill-input") return;
     persistProfile();
     clearTailor();
+    renderProfileSummary();
+  });
+  byId("edit-profile").addEventListener("click", () => {
+    commitSkillInput(true);
+    profileEditing = !profileEditing;
+    renderProfileSummary();
+    if (profileEditing) byId<HTMLInputElement>("fullName").focus();
   });
   skillInput.addEventListener("keydown", (event) => {
     if (event.key !== "Enter") return;
@@ -432,9 +441,10 @@ function clearTailor(): void {
 
 function discardAiReview(): void {
   reviewGeneration += 1;
+  const had = aiReview !== null;
   aiReview = null;
   aiReviewOfTailored = false;
-  document.getElementById("ai-review")?.remove();
+  if (had && lastAnalysis && !byId("result").hidden) renderAnalysis(lastAnalysis);
 }
 
 function acceptTailor(): void {
@@ -714,20 +724,39 @@ function renderAnalysis(analysis: Analysis): void {
   result.hidden = false;
   body.replaceChildren();
 
-  const scoreLine = document.createElement("div");
-  scoreLine.className = "score-line";
-  const score = document.createElement("div");
-  score.className = "score-num";
-  if (analysis.score !== null) score.style.color = scoreColor(analysis.score);
-  score.textContent = analysis.score === null ? "—" : `${analysis.score}%`;
-  const caption = document.createElement("p");
-  caption.className = "score-caption";
-  caption.textContent =
-    analysis.score === null
-      ? "No specific tools found in the description. Paste the full job text."
-      : "Match against required skills. A line like “A or B” counts if the profile has at least one.";
-  scoreLine.append(score, caption);
-  body.append(scoreLine);
+  const board = document.createElement("div");
+  board.className = "scoreboard";
+  board.append(
+    scoreTile(
+      "Skill match",
+      analysis.score,
+      analysis.score === null
+        ? "No specific tools found in the description. Paste the full job text."
+        : "Required skills found in the profile. “A or B” counts if the profile has one.",
+    ),
+  );
+  if (aiReview) {
+    board.append(
+      scoreTile(
+        "AI ATS",
+        aiReview.score,
+        aiReviewOfTailored ? "Gemini’s read of the tailored resume for an ATS screen." : "Gemini’s read of the written resume for an ATS screen.",
+      ),
+    );
+  } else {
+    const tile = scoreTile("AI ATS", null, "A slower second opinion from Gemini. It runs only when you ask.");
+    tile.classList.add("is-empty");
+    const run = document.createElement("button");
+    run.type = "button";
+    run.className = "text-button";
+    run.textContent = "Run AI review";
+    run.addEventListener("click", () => {
+      void reviewCurrentJob();
+    });
+    tile.append(run);
+    board.append(tile);
+  }
+  body.append(board);
 
   if (analysis.yearsMention) {
     const years = document.createElement("p");
@@ -736,21 +765,51 @@ function renderAnalysis(analysis: Analysis): void {
     body.append(years);
   }
 
-  body.append(tagBlock("In profile", analysis.required.filter((group) => group.matched).map((group) => group.matchedLabel ?? group.label), "tag"));
-  body.append(tagBlock("Missing from profile", analysis.missing.map((group) => group.label), "tag miss"));
-  body.append(
+  const groups = document.createElement("div");
+  groups.className = "result-groups";
+  groups.append(
+    tagBlock("In profile", analysis.required.filter((group) => group.matched).map((group) => group.matchedLabel ?? group.label), "tag"),
+    tagBlock("Missing from profile", analysis.missing.map((group) => group.label), "tag miss"),
     tagBlock(
       "Preferred",
       analysis.preferred.map((skill) => (skill.matched ? skill.label : `${skill.label} — missing`)),
       "tag soft",
     ),
   );
+  body.append(groups);
+  appendAiReview(body);
 
   const headline = document.createElement("p");
-  headline.className = "note";
+  headline.className = "headline-note";
   headline.textContent = tailoredHeadline(readProfile(), analysis);
   body.append(headline);
-  appendAiReview(body);
+}
+
+function scoreTile(label: string, score: number | null, caption: string): HTMLDivElement {
+  const tile = document.createElement("div");
+  tile.className = "score-tile";
+  const name = document.createElement("p");
+  name.className = "score-label";
+  name.textContent = label;
+  const number = document.createElement("p");
+  number.className = "score-num";
+  number.textContent = score === null ? "—" : `${score}%`;
+  const track = document.createElement("span");
+  track.className = "score-track";
+  const fill = document.createElement("span");
+  fill.className = "score-fill";
+  if (score !== null) {
+    const color = scoreColor(score);
+    number.style.color = color;
+    fill.style.background = color;
+    fill.style.width = `${Math.min(100, Math.max(0, score))}%`;
+  }
+  track.append(fill);
+  const note = document.createElement("p");
+  note.className = "score-caption";
+  note.textContent = caption;
+  tile.append(name, number, track, note);
+  return tile;
 }
 
 async function reviewCurrentJob(): Promise<void> {
@@ -814,22 +873,13 @@ function appendAiReview(body: HTMLElement): void {
   const section = document.createElement("section");
   section.id = "ai-review";
   section.className = "ai-review";
-  const scoreLine = document.createElement("div");
-  scoreLine.className = "score-line";
-  const score = document.createElement("div");
-  score.className = "score-num ai";
-  score.style.color = scoreColor(review.score);
-  score.textContent = `${review.score}%`;
-  const caption = document.createElement("p");
-  caption.className = "score-caption";
-  caption.textContent = aiReviewOfTailored
-    ? "Gemini's read of the tailored resume for an ATS screen. Separate from the skill match above."
-    : "Gemini's read of the written resume for an ATS screen. Separate from the skill match above.";
-  scoreLine.append(score, caption);
-  section.append(scoreLine);
-  section.append(tagBlock("Covered", review.matched, "tag"));
-  section.append(tagBlock("Not shown", review.missing, "tag miss"));
-  section.append(noteList("Wording", review.phrasing));
+  const title = document.createElement("p");
+  title.className = "ai-review-title";
+  title.textContent = "AI review notes";
+  const groups = document.createElement("div");
+  groups.className = "result-groups";
+  groups.append(tagBlock("Covered", review.matched, "tag"), tagBlock("Not shown", review.missing, "tag miss"));
+  section.append(title, groups, noteList("Wording", review.phrasing));
   body.append(section);
 }
 
@@ -1124,15 +1174,22 @@ function storeChoice(key: string, value: string): void {
 
 function applicationRow(application: Application): HTMLTableRowElement {
   const row = document.createElement("tr");
-  row.append(cell(new Date(application.createdAt).toLocaleDateString("en-US")));
+  const date = cell(new Date(application.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }));
+  date.className = "date-cell";
+  row.append(date);
   row.append(companyCell(application));
-  row.append(cell(application.role || "—"));
+  const role = cell(application.role || "—");
+  role.className = "role-cell";
+  row.append(role);
   row.append(scoreCell(application.score));
   row.append(scoreCell(application.tailoredScore));
   row.append(scoreCell(application.aiScore));
 
   const statusCell = document.createElement("td");
   const select = document.createElement("select");
+  select.className = "status-pill";
+  select.dataset.status = application.status;
+  select.setAttribute("aria-label", `Status for ${application.company || application.role || "this application"}`);
   for (const status of STATUSES) {
     const option = document.createElement("option");
     option.value = status.id;
@@ -1149,6 +1206,9 @@ function applicationRow(application: Application): HTMLTableRowElement {
 
   const notesCell = document.createElement("td");
   const notes = document.createElement("input");
+  notes.className = "row-note";
+  notes.placeholder = "Add a note";
+  notes.setAttribute("aria-label", "Note");
   notes.value = application.notes;
   notes.addEventListener("change", () => updateApplication(application.id, { notes: notes.value }));
   notesCell.append(notes);
@@ -1159,7 +1219,7 @@ function applicationRow(application: Application): HTMLTableRowElement {
   const actionCell = document.createElement("td");
   const remove = document.createElement("button");
   remove.type = "button";
-  remove.className = "danger";
+  remove.className = "danger small";
   remove.textContent = "Remove";
   remove.addEventListener("click", () => {
     void deleteResume(application.id);
@@ -1221,6 +1281,7 @@ async function downloadResume(application: Application): Promise<void> {
 
 function companyCell(application: Application): HTMLTableCellElement {
   const cellElement = document.createElement("td");
+  cellElement.className = "company-cell";
   const href = safeUrl(application.url);
   const label = application.company || "—";
   if (!href) {
@@ -1348,7 +1409,47 @@ async function loadProfileFromPdf(file: File): Promise<void> {
 function fillProfile(profile: Profile): void {
   for (const id of FIELD_IDS) byId<HTMLInputElement | HTMLTextAreaElement>(id).value = profile[id];
   skills = [...profile.skills];
+  profileEditing = !profileHasContent(profile);
   renderSkills();
+}
+
+function renderProfileSummary(): void {
+  const profile = readProfile();
+  if (!profileHasContent(profile)) profileEditing = true;
+  const collapsed = !profileEditing;
+  byId("profile-panel").classList.toggle("is-collapsed", collapsed);
+  byId("profile-summary").hidden = !collapsed;
+  byId("profile-form").hidden = collapsed;
+  const edit = byId<HTMLButtonElement>("edit-profile");
+  edit.hidden = !profileHasContent(profile);
+  edit.textContent = collapsed ? "Edit" : "Done";
+  edit.setAttribute("aria-expanded", String(!collapsed));
+  if (!collapsed) return;
+
+  byId("summary-name").textContent = profile.fullName.trim() || "No name yet";
+  byId("summary-role").textContent = profile.targetTitle.trim();
+  byId("summary-role").hidden = !profile.targetTitle.trim();
+  byId("summary-text").textContent = profile.summary.trim();
+  byId("summary-text").hidden = !profile.summary.trim();
+
+  const box = byId("summary-skills");
+  box.replaceChildren();
+  for (const skill of profile.skills) {
+    const chip = document.createElement("span");
+    chip.className = "summary-skill";
+    chip.textContent = skill;
+    box.append(chip);
+  }
+  box.hidden = profile.skills.length === 0;
+
+  const roles = profile.experience.split("\n").filter((line) => /\b\d{1,2}\/\d{4}\b/.test(line)).length;
+  const meta = [
+    profile.location.trim(),
+    profile.skills.length ? `${profile.skills.length} ${profile.skills.length === 1 ? "skill" : "skills"}` : "",
+    roles ? `${roles} ${roles === 1 ? "role" : "roles"}` : "",
+  ].filter(Boolean);
+  byId("summary-meta").textContent = meta.join("  ·  ");
+  byId("summary-meta").hidden = meta.length === 0;
 }
 
 function readProfile(): Profile {
@@ -1385,6 +1486,7 @@ function renderSkills(): void {
     });
     box.append(chip);
   }
+  renderProfileSummary();
 }
 
 function commitSkillInput(forceAll: boolean): void {
@@ -1452,8 +1554,17 @@ async function copyText(text: string): Promise<void> {
 }
 
 function scoreCell(score: number | null): HTMLTableCellElement {
-  const item = cell(score === null ? "—" : `${score}%`);
-  if (score !== null) item.style.color = scoreColor(score);
+  const item = document.createElement("td");
+  if (score === null) {
+    item.className = "score-empty";
+    item.textContent = "—";
+    return item;
+  }
+  const badge = document.createElement("span");
+  badge.className = "score-badge";
+  badge.style.setProperty("--score", scoreColor(score));
+  badge.textContent = `${score}%`;
+  item.append(badge);
   return item;
 }
 

@@ -20,10 +20,13 @@
     <div class="page">
       <div class="settings">
         <div class="corner-actions">
-          <button type="button" id="open-bookmark" class="bookmark-orb" aria-expanded="false" aria-controls="bookmark-layer" aria-label="Send to Easy Apply">
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M8 12V4M8 4 4.5 7.5M8 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" />
-            </svg>
+          <button type="button" id="open-bookmark" class="bookmark-button" aria-expanded="false" aria-controls="bookmark-layer" aria-label="Send to Easy Apply bookmarklet">
+            <span class="bookmark-icon" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="14" height="14">
+                <path d="M8 12V4M8 4 4.5 7.5M8 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" />
+              </svg>
+            </span>
+            <span class="bookmark-label">Bookmarklet</span>
           </button>
           <button type="button" id="open-settings" class="account-chip" aria-expanded="false" aria-controls="settings-panel" aria-label="Settings">
           <span id="account-avatar" class="avatar" aria-hidden="true"></span>
@@ -132,23 +135,95 @@
       </section>
 
       <div id="workspace" hidden>
-      <header class="top">
-        <div>
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
           <h1>Easy Apply</h1>
-          <p class="lede">
-            Match a resume to a job description and keep a list of applications. The resume text only includes skills from your profile.
-          </p>
+          <p class="brand-tag">Match a resume to a job and keep a list of applications.</p>
         </div>
       </header>
 
       <main class="layout">
-        <section class="panel">
+        <section class="panel job-panel">
+          <div class="panel-head">
+            <h2>Job</h2>
+            <span class="hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> analyzes</span>
+          </div>
+          <form id="job-form">
+            <div class="step">
+              <p class="step-title"><span class="step-num">1</span>Job post</p>
+              <div class="split">
+                <label>Company <input id="company" /></label>
+                <label>Role <input id="role" /></label>
+              </div>
+              <label>Job link <input id="url" type="url" placeholder="https://" /></label>
+              <label>Description <textarea id="jd" rows="12" placeholder="Paste the full job description, or send it here with the bookmarklet"></textarea></label>
+            </div>
+
+            <div class="step">
+              <p class="step-title"><span class="step-num">2</span>Check the match</p>
+              <p class="note">Skill match is instant. AI review asks Gemini for a slower second opinion.</p>
+              <div class="row-actions">
+                <button type="button" id="analyze" class="solid">Analyze job</button>
+                <button type="button" id="ai-review-button" class="ghost">AI review</button>
+              </div>
+              <div id="result" hidden>
+                <div id="result-body"></div>
+                <div class="row-actions copy-row">
+                  <span class="copy-label">Copy</span>
+                  <button type="button" id="copy-headline" class="ghost small">Summary line</button>
+                  <button type="button" id="copy-resume" class="ghost small">Resume text</button>
+                  <button type="button" id="copy-letter" class="ghost small">Cover letter</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="step">
+              <p class="step-title"><span class="step-num">3</span>Tailor the resume <span class="step-tag">Optional</span></p>
+              <p class="note">Gemini rewrites the summary and experience for this job, using only what the profile already says.</p>
+              <div class="row-actions">
+                <button type="button" id="tailor" class="ghost">Tailor resume</button>
+              </div>
+            </div>
+
+            <div class="step">
+              <p class="step-title"><span class="step-num">4</span>Save</p>
+              <div class="save-box">
+                <label>Status
+                  <select id="status">
+                    <option value="draft">Draft</option>
+                    <option value="applied" selected>Applied</option>
+                    <option value="replied">Replied</option>
+                    <option value="interview">Interview</option>
+                    <option value="offer">Offer</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                </label>
+                <label class="grow">Note <input id="notes" placeholder="Recruiter name, referral, salary" /></label>
+                <button type="button" id="save-app" class="primary">Add to list</button>
+              </div>
+              <p id="resume-note" class="note">Add to list saves a PDF of the profile. After Tailor resume, it saves that draft instead.</p>
+            </div>
+          </form>
+        </section>
+
+        <aside id="profile-panel" class="panel profile-panel">
           <div class="panel-head">
             <h2>Profile</h2>
             <div class="profile-actions">
               <button type="button" id="load-pdf" class="text-button">Load PDF</button>
               <input id="pdf-file" type="file" accept="application/pdf,.pdf" hidden />
+              <button type="button" id="edit-profile" class="ghost small" aria-expanded="false" aria-controls="profile-form" hidden>Edit</button>
             </div>
+          </div>
+          <div id="profile-summary" class="profile-summary" hidden>
+            <div>
+              <p id="summary-name" class="summary-name"></p>
+              <p id="summary-role" class="summary-role"></p>
+            </div>
+            <p id="summary-text" class="summary-text"></p>
+            <div id="summary-skills" class="summary-skills"></div>
+            <p id="summary-meta" class="note"></p>
           </div>
           <form id="profile-form">
             <label>Name <input id="fullName" autocomplete="name" /></label>
@@ -172,50 +247,7 @@
             <label>Projects <textarea id="projects" rows="4"></textarea></label>
             <label>Education <textarea id="education" rows="3"></textarea></label>
           </form>
-        </section>
-
-        <section class="panel">
-          <div class="panel-head">
-            <h2>Job</h2>
-          </div>
-          <form id="job-form">
-            <div class="split">
-              <label>Company <input id="company" /></label>
-              <label>Role <input id="role" /></label>
-            </div>
-            <label>Job link <input id="url" type="url" placeholder="https://" /></label>
-            <label>Description <textarea id="jd" rows="12" placeholder="Paste the full job description"></textarea></label>
-            <div class="row-actions">
-              <button type="button" id="analyze" class="primary">Analyze job</button>
-              <button type="button" id="tailor" class="ghost">Tailor resume</button>
-              <button type="button" id="ai-review-button" class="ghost">AI review</button>
-              <span class="hint">Ctrl+Enter</span>
-            </div>
-            <div id="result" hidden>
-              <div id="result-body"></div>
-              <div class="row-actions">
-                <button type="button" id="copy-headline" class="ghost">Summary line</button>
-                <button type="button" id="copy-resume" class="ghost">Resume text</button>
-                <button type="button" id="copy-letter" class="ghost">Cover letter</button>
-              </div>
-            </div>
-            <div class="save-box">
-              <label>Status
-                <select id="status">
-                  <option value="draft">Draft</option>
-                  <option value="applied" selected>Applied</option>
-                  <option value="replied">Replied</option>
-                  <option value="interview">Interview</option>
-                  <option value="offer">Offer</option>
-                  <option value="rejected">Rejected</option>
-                </select>
-              </label>
-              <label class="grow">Note <input id="notes" /></label>
-              <button type="button" id="save-app" class="primary">Add to list</button>
-            </div>
-            <p id="resume-note" class="note">Add to list saves a PDF of the profile. After Tailor resume, it saves that draft instead.</p>
-          </form>
-        </section>
+        </aside>
       </main>
 
       <section class="panel tracker">
@@ -250,9 +282,15 @@
             </label>
           </div>
         </div>
-        <p id="app-empty" class="empty">No saved applications yet.</p>
-        <p id="app-filter-empty" class="empty" hidden>No applications with this status.</p>
-        <div class="table-wrap">
+        <div id="app-empty" class="empty-state">
+          <p class="empty-title">No saved applications yet</p>
+          <p class="note">Check a job, then press Add to list. It shows up here with its scores and resume PDF.</p>
+        </div>
+        <div id="app-filter-empty" class="empty-state" hidden>
+          <p class="empty-title">No applications with this status</p>
+          <p class="note">Pick another status above, or All.</p>
+        </div>
+        <div class="table-wrap" hidden>
           <table>
             <thead>
               <tr>
@@ -282,7 +320,10 @@
 
       <section id="stats" class="panel stats" aria-labelledby="stats-title">
         <h2 id="stats-title">Statistics</h2>
-        <p id="stats-empty" class="empty">Add an application to see statistics.</p>
+        <div id="stats-empty" class="empty-state">
+          <p class="empty-title">No statistics yet</p>
+          <p class="note">Add an application to see statistics.</p>
+        </div>
         <div id="stats-body" class="stats-grid" hidden>
           <article class="stat-card">
             <h3>Status</h3>
