@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { approveAddedSkills, draftFromModel, reviewFromModel, reviewPrompt, reviewResume, tailorPrompt, tailorResume, TailorError, thinkingLevel } from "./gemini";
+import { approveAddedSkills, draftFromModel, reviewFromModel, reviewPrompt, reviewResume, tailorPrompt, tailorResume, TailorError, testGeminiKey, thinkingLevel } from "./gemini";
 import { emptyProfile, type Profile } from "./types";
 
 function profile(patch: Partial<Profile> = {}): Profile {
@@ -123,6 +123,28 @@ describe("gemini tailor", () => {
     await expect(
       tailorResume(profile(), { company: "Acme", role: "QA", description: "Playwright" }, "bad", fetchImpl),
     ).rejects.toThrow("This Gemini key was rejected");
+  });
+});
+
+describe("gemini key test", () => {
+  it("asks only for the model, with no prompt", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response("{}", { status: 200 }));
+    await testGeminiKey(" key ", fetchImpl);
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(String(url)).toMatch(/\/models\/gemini-[\w.-]+$/);
+    expect(init?.body).toBeUndefined();
+    expect((init?.headers as Record<string, string>)["x-goog-api-key"]).toBe("key");
+  });
+
+  it("explains a rejected key", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => {
+      return new Response(JSON.stringify({ error: { message: "API key not valid. Please pass a valid API key." } }), { status: 400 });
+    });
+    await expect(testGeminiKey("bad", fetchImpl)).rejects.toThrow("This Gemini key was rejected");
+  });
+
+  it("needs a key", async () => {
+    await expect(testGeminiKey("  ", vi.fn<typeof fetch>())).rejects.toBeInstanceOf(TailorError);
   });
 });
 

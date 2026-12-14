@@ -18,7 +18,22 @@ import { accountName, keepAccountMetadata, nameFromMetadata } from "./account-na
 import { supabase } from "./supabase";
 import { analyze, catalogLabels } from "./ats";
 import { bookmarkletHref, captureFromHash, fieldsFromCapture } from "./capture";
-import { approveAddedSkills, loadGeminiKey, loadThinkingLevel, reviewResume, saveGeminiKey, saveThinkingLevel, tailorResume, TailorError, thinkingLevel, type AtsReview, type TailorDraft, type ThinkingLevel } from "./gemini";
+import { approveAddedSkills, loadGeminiKey, loadThinkingLevel, removeGeminiKey, reviewResume, saveGeminiKey, saveThinkingLevel, tailorResume, TailorError, testGeminiKey, thinkingLevel, type AtsReview, type TailorDraft, type ThinkingLevel } from "./gemini";
+import {
+  ACCENT_STORAGE_KEY,
+  accentChoice,
+  applyAccent,
+  applyDensity,
+  DEFAULT_STATUS_STORAGE_KEY,
+  defaultStatusChoice,
+  DENSITY_STORAGE_KEY,
+  densityChoice,
+  readPreference,
+  storePreference,
+  type Accent,
+  type Density,
+} from "./preferences";
+import { syncLabel, type SyncState } from "./sync-label";
 import { textFromPdf } from "./pdf-text";
 import { coverLetter, resumeText, tailoredHeadline } from "./resume";
 import { allResumes, clearResumes, decodeBytes, deleteResume, encodeBytes, getResume, putResume } from "./resume-files";
@@ -80,6 +95,8 @@ let entering = false;
 let hydrating = false;
 let profileTimer = 0;
 let cloudChain: Promise<void> = Promise.resolve();
+const syncState: SyncState = { pending: 0, lastSynced: null, failed: false };
+let keyCheck: "idle" | "checking" | "ok" | "failed" = "idle";
 
 const skillInput = byId<HTMLInputElement>("skill-input");
 
@@ -137,6 +154,8 @@ function wireEvents(): void {
   });
   byId<HTMLInputElement>("gemini-key").addEventListener("input", () => {
     saveGeminiKey(byId<HTMLInputElement>("gemini-key").value);
+    keyCheck = "idle";
+    renderKeyStatus();
   });
   byId("analyze").addEventListener("click", () => {
     void runAnalysis();
@@ -213,14 +232,18 @@ function wireEvents(): void {
       event.preventDefault();
       void runAnalysis();
     }
+    if ((event.ctrlKey || event.metaKey) && event.key === "," && !byId("workspace").hidden) {
+      event.preventDefault();
+      openSettingsWindow("general");
+    }
   });
   document.addEventListener("click", (event) => {
-    const panel = byId("settings-panel");
-    if (panel.hidden) return;
+    const menu = byId("account-menu");
+    if (menu.hidden) return;
     const target = event.target;
     if (!(target instanceof Node)) return;
-    if (panel.contains(target) || byId("open-settings").contains(target)) return;
-    closeSettings();
+    if (menu.contains(target) || byId("open-settings").contains(target)) return;
+    closeAccountMenu();
   });
 }
 
@@ -233,20 +256,172 @@ function wireSettings(): void {
     applyStatsVisible(statsToggle.checked);
   });
   applyThinkingChoice(loadThinkingLevel());
-  byId("settings-panel").addEventListener("click", (event) => {
-    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-thinking]") : null;
-    if (!button) return;
-    const level = thinkingLevel(button.dataset.thinking ?? null);
-    saveThinkingLevel(level);
-    applyThinkingChoice(level);
+  applyAccentChoice(accentChoice(readPreference(ACCENT_STORAGE_KEY)));
+  applyDensityChoice(densityChoice(readPreference(DENSITY_STORAGE_KEY)));
+  const defaultStatus = byId<HTMLSelectElement>("default-status");
+  defaultStatus.value = defaultStatusChoice(readPreference(DEFAULT_STATUS_STORAGE_KEY));
+  byId<HTMLSelectElement>("status").value = defaultStatus.value;
+  defaultStatus.addEventListener("change", () => {
+    const status = defaultStatusChoice(defaultStatus.value);
+    storePreference(DEFAULT_STATUS_STORAGE_KEY, status);
+    byId<HTMLSelectElement>("status").value = status;
   });
+  renderKeyStatus();
+  byId("test-key").addEventListener("click", () => {
+    void checkGeminiKey();
+  });
+  byId("remove-key").addEventListener("click", () => {
+    removeGeminiKey();
+    byId<HTMLInputElement>("gemini-key").value = "";
+    keyCheck = "idle";
+    renderKeyStatus();
+  });
+
+  byId("settings-panel").addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const thinking = target.closest<HTMLButtonElement>("[data-thinking]");
+    if (thinking) {
+      const level = thinkingLevel(thinking.dataset.thinking ?? null);
+      saveThinkingLevel(level);
+      applyThinkingChoice(level);
+    }
+    const accent = target.closest<HTMLButtonElement>("[data-accent-choice]");
+    if (accent) {
+      const choice = accentChoice(accent.dataset.accentChoice ?? null);
+      storePreference(ACCENT_STORAGE_KEY, choice);
+      applyAccentChoice(choice);
+    }
+    const density = target.closest<HTMLButtonElement>("[data-density-choice]");
+    if (density) {
+      const choice = densityChoice(density.dataset.densityChoice ?? null);
+      storePreference(DENSITY_STORAGE_KEY, choice);
+      applyDensityChoice(choice);
+    }
+    const tab = target.closest<HTMLButtonElement>("[data-settings-tab]");
+    if (tab) showSettingsTab(settingsTab(tab.dataset.settingsTab));
+  });
+  byId("settings-layer").addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-close-settings]")) closeSettingsWindow();
+  });
+  byId("settings-panel").addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (!(event.target instanceof HTMLElement) || !event.target.matches("[data-settings-tab]")) return;
+    event.preventDefault();
+    const index = SETTINGS_TABS.indexOf(settingsTab(event.target.dataset.settingsTab));
+    const next = SETTINGS_TABS[(index + (event.key === "ArrowDown" ? 1 : SETTINGS_TABS.length - 1)) % SETTINGS_TABS.length];
+    showSettingsTab(next);
+    byId(`tab-${next}`).focus();
+  });
+
   byId("open-settings").addEventListener("click", () => {
     closeBookmark();
-    const panel = byId("settings-panel");
-    const open = panel.hidden;
-    panel.hidden = !open;
-    byId("open-settings").setAttribute("aria-expanded", String(open));
+    if (byId("account-menu").hidden) openAccountMenu();
+    else closeAccountMenu();
   });
+  byId("account-menu").addEventListener("click", (event) => {
+    const item = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-open-settings]") : null;
+    if (item) openSettingsWindow(settingsTab(item.dataset.openSettings));
+  });
+  window.setInterval(renderSync, 30_000);
+}
+
+const SETTINGS_TABS = ["general", "ai", "data", "shortcuts"] as const;
+type SettingsTab = (typeof SETTINGS_TABS)[number];
+
+function settingsTab(value: string | undefined): SettingsTab {
+  return (SETTINGS_TABS as readonly string[]).includes(value ?? "") ? (value as SettingsTab) : "general";
+}
+
+function openAccountMenu(): void {
+  renderSync();
+  byId("account-menu").hidden = false;
+  byId("open-settings").setAttribute("aria-expanded", "true");
+  byId("account-menu").querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
+}
+
+function closeAccountMenu(): void {
+  byId("account-menu").hidden = true;
+  byId("open-settings").setAttribute("aria-expanded", "false");
+}
+
+function openSettingsWindow(tab: SettingsTab): void {
+  closeAccountMenu();
+  closeBookmark();
+  renderSync();
+  renderKeyStatus();
+  showSettingsTab(tab);
+  byId("settings-layer").hidden = false;
+  document.documentElement.classList.add("is-settings");
+  byId(`tab-${tab}`).focus();
+}
+
+function closeSettingsWindow(): void {
+  if (byId("settings-layer").hidden) return;
+  byId("settings-layer").hidden = true;
+  document.documentElement.classList.remove("is-settings");
+  byId("open-settings").focus();
+}
+
+function showSettingsTab(tab: SettingsTab): void {
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-settings-tab]")) {
+    const selected = button.dataset.settingsTab === tab;
+    button.setAttribute("aria-selected", String(selected));
+    button.tabIndex = selected ? 0 : -1;
+  }
+  for (const section of document.querySelectorAll<HTMLElement>("[data-settings-section]")) {
+    section.hidden = section.dataset.settingsSection !== tab;
+  }
+}
+
+function applyAccentChoice(accent: Accent): void {
+  applyAccent(accent);
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-accent-choice]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.accentChoice === accent));
+  }
+}
+
+function applyDensityChoice(density: Density): void {
+  applyDensity(density);
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-density-choice]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.densityChoice === density));
+  }
+}
+
+function renderKeyStatus(): void {
+  const status = byId("key-status");
+  const hasKey = byId<HTMLInputElement>("gemini-key").value.trim().length > 0;
+  const state = !hasKey ? "empty" : keyCheck === "idle" ? "saved" : keyCheck;
+  const labels = { empty: "Not set", saved: "Saved", checking: "Checking…", ok: "Works", failed: "Rejected" };
+  status.dataset.state = state;
+  status.textContent = labels[state];
+  byId<HTMLButtonElement>("test-key").disabled = !hasKey || keyCheck === "checking";
+  byId<HTMLButtonElement>("remove-key").disabled = !hasKey;
+}
+
+async function checkGeminiKey(): Promise<void> {
+  const key = byId<HTMLInputElement>("gemini-key").value;
+  keyCheck = "checking";
+  renderKeyStatus();
+  try {
+    await testGeminiKey(key);
+    if (byId<HTMLInputElement>("gemini-key").value !== key) return;
+    keyCheck = "ok";
+    toast("The Gemini key works");
+  } catch (error) {
+    if (byId<HTMLInputElement>("gemini-key").value !== key) return;
+    keyCheck = "failed";
+    toast(error instanceof Error ? error.message : "Could not check the key");
+  } finally {
+    renderKeyStatus();
+  }
+}
+
+function renderSync(): void {
+  const label = syncLabel(syncState, Date.now());
+  const state = syncState.pending > 0 ? "saving" : syncState.failed ? "failed" : syncState.lastSynced === null ? "idle" : "ok";
+  for (const id of ["menu-sync-label", "settings-sync-label"]) byId(id).textContent = label;
+  for (const dot of document.querySelectorAll<HTMLElement>(".sync-dot")) dot.dataset.state = state;
 }
 
 function storedStatsVisible(): boolean {
@@ -276,8 +451,8 @@ function applyThinkingChoice(level: ThinkingLevel): void {
 }
 
 function closeSettings(): void {
-  byId("settings-panel").hidden = true;
-  byId("open-settings").setAttribute("aria-expanded", "false");
+  closeAccountMenu();
+  closeSettingsWindow();
 }
 
 function installBookmark(): void {
@@ -1650,11 +1825,19 @@ async function normalizeApplicationIds(list: Application[]): Promise<Application
 }
 
 function enqueueCloud(task: () => Promise<void>): void {
+  syncState.pending += 1;
+  renderSync();
   cloudChain = cloudChain.then(async () => {
     try {
       await task();
+      syncState.lastSynced = Date.now();
+      syncState.failed = false;
     } catch (error) {
+      syncState.failed = true;
       toast(cloudErrorMessage(error));
+    } finally {
+      syncState.pending -= 1;
+      renderSync();
     }
   });
 }
@@ -1707,10 +1890,12 @@ function showAccountChip(fallback = ""): void {
   const name = nameFromMetadata(accountMetadata, fallback || accountDisplayName);
   accountDisplayName = name.label;
   byId("account-avatar").textContent = name.initials;
+  byId("menu-avatar").textContent = name.initials;
+  byId("menu-name").textContent = name.label || "Your account";
   const label = byId("account-name");
   label.textContent = name.label;
   label.hidden = name.label.length === 0;
-  byId("open-settings").setAttribute("aria-label", name.label ? `${name.label}, settings` : "Settings");
+  byId("open-settings").setAttribute("aria-label", name.label ? `${name.label}, account` : "Account");
 }
 
 function withAccountName(profile: Profile): Profile {
@@ -1765,6 +1950,9 @@ async function applySession(
     showAccountChip();
     if (!accountUserId) return;
     accountUserId = null;
+    syncState.lastSynced = null;
+    syncState.failed = false;
+    renderSync();
     window.clearTimeout(profileTimer);
     hydrating = true;
     fillProfile(emptyProfile);
@@ -1789,7 +1977,12 @@ async function loadAccount(userId: string): Promise<void> {
   let remote: Awaited<ReturnType<typeof fetchAccount>>;
   try {
     remote = await fetchAccount(userId);
+    syncState.lastSynced = Date.now();
+    syncState.failed = false;
+    renderSync();
   } catch (error) {
+    syncState.failed = true;
+    renderSync();
     toast(cloudErrorMessage(error));
     hydrating = true;
     const local = loadProfile();

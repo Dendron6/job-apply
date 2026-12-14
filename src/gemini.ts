@@ -6,7 +6,8 @@ const KEY_STORAGE = "job-apply.gemini-key.v1";
 const THINKING_STORAGE = "job-apply.gemini-thinking.v1";
 
 export type ThinkingLevel = "low" | "medium" | "high";
-const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+const MODEL_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}`;
+const ENDPOINT = `${MODEL_URL}:generateContent`;
 
 export class TailorError extends Error {
   constructor(message: string) {
@@ -43,6 +44,24 @@ export function loadGeminiKey(): string {
 
 export function saveGeminiKey(key: string): void {
   localStorage.setItem(KEY_STORAGE, key.trim());
+}
+
+export function removeGeminiKey(): void {
+  localStorage.removeItem(KEY_STORAGE);
+}
+
+export async function testGeminiKey(apiKey: string, fetchImpl: typeof fetch = fetch): Promise<void> {
+  const key = apiKey.trim();
+  if (!key) throw new TailorError("Paste a Gemini API key first.");
+  let response: Response;
+  try {
+    response = await fetchImpl(MODEL_URL, { headers: { "x-goog-api-key": key } });
+  } catch {
+    throw new TailorError("The browser could not reach Gemini.");
+  }
+  if (response.ok) return;
+  const body: unknown = await response.json().catch(() => null);
+  throw new TailorError(geminiFailure(response.status, body));
 }
 
 export function thinkingLevel(value: string | null): ThinkingLevel {
