@@ -60,6 +60,7 @@ type JobEl = {
   innerText?: string;
   innerHTML?: string;
   content?: string;
+  textContent?: string;
   parentElement?: JobEl | null;
   closest?: (selector: string) => JobEl | null;
   querySelector?: (selector: string) => JobEl | null;
@@ -167,27 +168,78 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
     }
     if (!chosen || !chosenText) return { role: "", company: "", title: "", url: id ? `https://www.linkedin.com/jobs/view/${id}/` : href.split("#")[0], text: "" };
 
+    const tooWide = (node: JobEl): boolean => {
+      const ids = (node.innerHTML ?? "").match(/\/jobs\/view\/\d+/g) ?? [];
+      return new Set(ids).size > 2;
+    };
+    const isNoise = (value: string): boolean => /^(easy apply|save|saved|apply|promoted|see more|show more|share|follow|following|message|просте подання|зберегти|збережено|подати заявку|поділитися|підписатися)$/i.test(value.trim());
+    const isMeta = (value: string): boolean => {
+      if (/\b(ago|applicants?|reposted|people clicked|clicked apply|тижн|дн[іі]в? тому|кандидат)\b/i.test(value)) return true;
+      const head = value.split("·")[0]?.trim().toLowerCase() ?? "";
+      return /^(remote|hybrid|on-site|onsite|full-time|part-time|contract|internship|temporary|віддалено|гібрид|офіс)$/.test(head);
+    };
+    const shortName = (value: string): string => {
+      const line = firstLine(value);
+      if (!line || line.length > 120 || sectionLabel(line) || isNoise(line) || isMeta(line) || line.toLowerCase() === "linkedin") return "";
+      return line;
+    };
     let column: JobEl = chosen;
-    let current: JobEl | null | undefined = chosen;
-    for (let depth = 0; depth < 5 && current.parentElement && current.parentElement !== doc.body; depth += 1) {
-      current = current.parentElement;
-      if (inList(current) || looksLikeJobList(textOf(current))) break;
-      column = current;
+    let current: JobEl = chosen;
+    for (let depth = 0; depth < 8; depth += 1) {
+      const parent = current.parentElement;
+      if (!parent || parent === doc.body || inList(parent) || tooWide(parent) || looksLikeJobList(textOf(parent))) break;
+      column = parent;
+      current = parent;
     }
     const titleNode = column.querySelector?.(".job-details-jobs-unified-top-card__job-title, .jobs-unified-top-card__job-title, .job-details-jobs-unified-top-card__job-title-link");
-    let role = titleNode ? firstLine(textOf(titleNode)) : "";
+    const companyNode = column.querySelector?.(".job-details-jobs-unified-top-card__company-name, .jobs-unified-top-card__company-name");
+    let role = shortName(textOf(titleNode));
+    let company = shortName(textOf(companyNode));
     if (!role) {
       for (const heading of nodesOf(column, "h1, h2")) {
         if (inside(heading, chosen)) continue;
-        const value = firstLine(textOf(heading));
-        if (!value || sectionLabel(value)) continue;
+        const value = shortName(textOf(heading));
+        if (!value) continue;
         role = value;
         break;
       }
     }
-    const companyNode = column.querySelector?.(".job-details-jobs-unified-top-card__company-name, .jobs-unified-top-card__company-name, a[href*='/company/']");
-    let company = companyNode ? firstLine(textOf(companyNode)) : "";
-    if (company.toLowerCase() === "linkedin") company = "";
+    if (!role || !company) {
+      const columnText = textOf(column);
+      const sample = chosenText.slice(0, 80).trim();
+      let cut = sample ? columnText.indexOf(sample) : -1;
+      if (cut < 0) cut = columnText.search(/about the job|про вакансію|job description/i);
+      const head = cut > 0 ? columnText.slice(0, cut) : "";
+      const meaningful: string[] = [];
+      for (const line of head.split("\n")) {
+        const value = shortName(line);
+        if (!value || value === meaningful[meaningful.length - 1]) continue;
+        meaningful.push(value);
+      }
+      role = role || meaningful[0] || "";
+      company = company || meaningful.find((line) => line !== role) || "";
+    }
+    if (!role || !company) {
+      for (const script of nodesOf(doc, 'script[type="application/ld+json"]')) {
+        const raw = script.textContent || textOf(script);
+        if (!raw.includes("JobPosting")) continue;
+        try {
+          const data = JSON.parse(raw) as { "@type"?: string | string[]; "@graph"?: unknown[]; title?: string; hiringOrganization?: { name?: string } };
+          const nodes = [data, ...(Array.isArray(data["@graph"]) ? data["@graph"] : [])];
+          for (const node of nodes) {
+            if (!node || typeof node !== "object") continue;
+            const posting = node as { "@type"?: string | string[]; title?: string; hiringOrganization?: { name?: string } };
+            const kind = posting["@type"];
+            const types = Array.isArray(kind) ? kind : [kind];
+            if (!types.includes("JobPosting")) continue;
+            role = role || shortName(String(posting.title ?? ""));
+            company = company || shortName(String(posting.hiringOrganization?.name ?? ""));
+          }
+        } catch {
+          /* the description is still usable without the heading */
+        }
+      }
+    }
     const pageTitle = doc.title ?? "";
     return {
       role,

@@ -196,6 +196,41 @@ describe("collectJob", () => {
     expect(fields.company).toBe("Acme");
   });
 
+  it("takes the company from the open job heading, not a link inside the description", () => {
+    const doc = page("(12) QA jobs | LinkedIn", {
+      tag: "body",
+      children: [
+        {
+          children: [
+            { href: "/jobs/view/1/" },
+            { href: "/jobs/view/2/" },
+            { href: "/jobs/view/3/" },
+            { tag: "a", href: "https://www.linkedin.com/company/other/", text: "OtherCo" },
+            {
+              children: [
+                { text: "QA Engineer" },
+                { text: "Acme" },
+                { text: "Kyiv · 2 дні тому · 40 кандидатів" },
+                {
+                  id: "job-details",
+                  children: [
+                    { tag: "a", href: "https://www.linkedin.com/company/vendor/", text: "Tools by Vendor" },
+                    { text: longJob },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const capture = collectJob(doc, "https://www.linkedin.com/jobs/search-results/?currentJobId=4242");
+    expect(capture.role).toBe("QA Engineer");
+    expect(capture.company).toBe("Acme");
+    expect(capture.text).not.toContain("OtherCo");
+    expect(capture.text).toContain("Tools by Vendor");
+  });
+
   it("reads the new LinkedIn detail box and ignores a missing panel", () => {
     const doc = page("Jobs | LinkedIn", {
       tag: "body",
