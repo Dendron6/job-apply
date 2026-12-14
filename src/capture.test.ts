@@ -28,6 +28,10 @@ function innerText(node: Fake): string {
   return [node.text ?? "", ...(node.children ?? []).map(innerText)].filter(Boolean).join("\n").trim();
 }
 
+function flatText(node: Fake): string {
+  return `${node.text ?? ""}${(node.children ?? []).map(flatText).join("")}`;
+}
+
 function innerHTML(node: Fake): string {
   if (node.html) return node.html;
   return `${node.href ?? ""}${(node.children ?? []).map(innerHTML).join("")}`;
@@ -48,6 +52,7 @@ function matches(node: Fake, selector: string): boolean {
 type El = {
   innerText: string;
   innerHTML: string;
+  textContent?: string;
   content?: string;
   parentElement: El | null;
   closest(selector: string): El | null;
@@ -67,6 +72,7 @@ function page(title: string, body: Fake) {
     const el = {
       get innerText() { return innerText(node); },
       get innerHTML() { return innerHTML(node); },
+      get textContent() { return flatText(node); },
       content: node.content,
       get parentElement() {
         if (!node.parent || node.parent.tag === "document") return null;
@@ -229,6 +235,25 @@ describe("collectJob", () => {
     expect(capture.company).toBe("Acme");
     expect(capture.text).not.toContain("OtherCo");
     expect(capture.text).toContain("Tools by Vendor");
+  });
+
+  it("joins a role and company that LinkedIn splits into single letters", () => {
+    const letters = (word: string) => [...word].map((char) => ({ text: char }));
+    const doc = page("Jobs | LinkedIn", {
+      tag: "body",
+      children: [
+        {
+          children: [
+            { tag: "div", children: letters("QA Engineer") },
+            { tag: "div", children: letters("Acme") },
+            { id: "job-details", text: longJob },
+          ],
+        },
+      ],
+    });
+    const capture = collectJob(doc, "https://www.linkedin.com/jobs/search-results/?currentJobId=4242");
+    expect(capture.role).toBe("QA Engineer");
+    expect(capture.company).toBe("Acme");
   });
 
   it("reads the new LinkedIn detail box and ignores a missing panel", () => {

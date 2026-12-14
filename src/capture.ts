@@ -180,8 +180,28 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
     };
     const shortName = (value: string): string => {
       const line = firstLine(value);
-      if (!line || line.length > 120 || sectionLabel(line) || isNoise(line) || isMeta(line) || line.toLowerCase() === "linkedin") return "";
+      if (!line || [...line].length < 2 || line.length > 120 || sectionLabel(line) || isNoise(line) || isMeta(line) || line.toLowerCase() === "linkedin") return "";
       return line;
+    };
+    const dedupeRepeat = (value: string): string => {
+      const compact = value.replace(/\s+/g, " ").trim();
+      const words = compact.split(" ");
+      if (words.length >= 2 && words.length % 2 === 0) {
+        const mid = words.length / 2;
+        if (words.slice(0, mid).join(" ") === words.slice(mid).join(" ")) return words.slice(0, mid).join(" ");
+      }
+      const half = Math.floor(compact.length / 2);
+      if (half > 1 && compact.slice(0, half) === compact.slice(half)) return compact.slice(0, half);
+      return compact;
+    };
+    const readLabel = (node: JobEl | null | undefined): string => {
+      if (!node) return "";
+      const flat = (node.textContent || "").replace(/\s+/g, " ").trim();
+      const painted = textOf(node);
+      const lines = painted.split("\n").map((line) => line.trim()).filter(Boolean);
+      const singles = lines.filter((line) => [...line].length === 1).length;
+      const split = lines.length >= 3 && singles >= lines.length * 0.6;
+      return shortName(split ? dedupeRepeat(flat) : painted);
     };
     let column: JobEl = chosen;
     let current: JobEl = chosen;
@@ -193,16 +213,33 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
     }
     const titleNode = column.querySelector?.(".job-details-jobs-unified-top-card__job-title, .jobs-unified-top-card__job-title, .job-details-jobs-unified-top-card__job-title-link");
     const companyNode = column.querySelector?.(".job-details-jobs-unified-top-card__company-name, .jobs-unified-top-card__company-name");
-    let role = shortName(textOf(titleNode));
-    let company = shortName(textOf(companyNode));
+    let role = readLabel(titleNode);
+    let company = readLabel(companyNode);
     if (!role) {
       for (const heading of nodesOf(column, "h1, h2")) {
         if (inside(heading, chosen)) continue;
-        const value = shortName(textOf(heading));
+        const value = readLabel(heading);
         if (!value) continue;
         role = value;
         break;
       }
+    }
+    if (!role || !company) {
+      const blocks: string[] = [];
+      for (const node of nodesOf(column, "h1, h2, h3, p, a, span, div")) {
+        if (node === chosen || inside(node, chosen) || inside(chosen, node)) continue;
+        const label = readLabel(node);
+        if (!label || blocks[blocks.length - 1] === label) continue;
+        const nested = nodesOf(node, "h1, h2, h3, p, a, span, div").some((child) => {
+          if (child === chosen || inside(child, chosen)) return false;
+          const inner = readLabel(child);
+          return inner.length > 1 && label.includes(inner) && inner !== label;
+        });
+        if (nested) continue;
+        blocks.push(label);
+      }
+      role = role || blocks[0] || "";
+      company = company || blocks.find((line) => line !== role) || "";
     }
     if (!role || !company) {
       const columnText = textOf(column);
