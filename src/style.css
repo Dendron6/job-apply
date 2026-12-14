@@ -316,18 +316,18 @@ button { cursor: pointer; }
   text-transform: uppercase;
 }
 
-.theme-choices { display: grid; grid-template-columns: repeat(3, 1fr); }
+.theme-choices, .thinking-choices { display: grid; grid-template-columns: repeat(3, 1fr); }
 
-.theme-choices button {
+.theme-choices button, .thinking-choices button {
   border: 1px solid var(--line);
   background: var(--control);
   color: var(--ink);
   padding: 8px 10px;
 }
 
-.theme-choices button + button { margin-left: -1px; }
+.theme-choices button + button, .thinking-choices button + button { margin-left: -1px; }
 
-.theme-choices button[aria-pressed="true"] {
+.theme-choices button[aria-pressed="true"], .thinking-choices button[aria-pressed="true"] {
   background: var(--ink);
   color: var(--bg);
   position: relative;

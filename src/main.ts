@@ -18,7 +18,7 @@ import { accountName, keepAccountMetadata, nameFromMetadata } from "./account-na
 import { supabase } from "./supabase";
 import { analyze, catalogLabels } from "./ats";
 import { bookmarkletHref, captureFromHash, fieldsFromCapture } from "./capture";
-import { approveAddedSkills, loadGeminiKey, reviewResume, saveGeminiKey, tailorResume, TailorError, type AtsReview, type TailorDraft } from "./gemini";
+import { approveAddedSkills, loadGeminiKey, loadThinkingLevel, reviewResume, saveGeminiKey, saveThinkingLevel, tailorResume, TailorError, thinkingLevel, type AtsReview, type TailorDraft, type ThinkingLevel } from "./gemini";
 import { textFromPdf } from "./pdf-text";
 import { coverLetter, resumeText, tailoredHeadline } from "./resume";
 import { allResumes, clearResumes, decodeBytes, deleteResume, encodeBytes, getResume, putResume } from "./resume-files";
@@ -223,6 +223,14 @@ function wireSettings(): void {
     storeStatsVisible(statsToggle.checked);
     applyStatsVisible(statsToggle.checked);
   });
+  applyThinkingChoice(loadThinkingLevel());
+  byId("settings-panel").addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-thinking]") : null;
+    if (!button) return;
+    const level = thinkingLevel(button.dataset.thinking ?? null);
+    saveThinkingLevel(level);
+    applyThinkingChoice(level);
+  });
   byId("open-settings").addEventListener("click", () => {
     closeBookmark();
     const panel = byId("settings-panel");
@@ -250,6 +258,12 @@ function storeStatsVisible(visible: boolean): void {
 
 function applyStatsVisible(visible: boolean): void {
   byId("stats").hidden = !visible;
+}
+
+function applyThinkingChoice(level: ThinkingLevel): void {
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-thinking]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.thinking === level));
+  }
 }
 
 function closeSettings(): void {
@@ -369,6 +383,8 @@ async function tailorCurrentJob(): Promise<void> {
       profile,
       { company: value("company"), role: value("role"), description },
       byId<HTMLInputElement>("gemini-key").value,
+      fetch,
+      loadThinkingLevel(),
     );
     if (generation !== tailorGeneration) return;
     tailoredDraft = draft;
@@ -770,6 +786,8 @@ async function reviewCurrentJob(): Promise<void> {
       profile,
       { company: value("company"), role: value("role"), description },
       byId<HTMLInputElement>("gemini-key").value,
+      fetch,
+      loadThinkingLevel(),
     );
     if (generation !== reviewGeneration) return;
     aiReview = review;

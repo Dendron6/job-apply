@@ -63,6 +63,13 @@
               <input id="gemini-key" type="password" autocomplete="off" spellcheck="false" placeholder="From Google AI Studio" />
             </label>
             <p class="note">The key stays in this browser. On the free tier, Google may use the resume text to improve its products. <a id="gemini-key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a free key</a>.</p>
+            <p class="settings-label">Thinking</p>
+            <div class="thinking-choices" role="group" aria-label="Thinking">
+              <button type="button" data-thinking="low" aria-pressed="true">Fast</button>
+              <button type="button" data-thinking="medium" aria-pressed="false">Balanced</button>
+              <button type="button" data-thinking="high" aria-pressed="false">Detailed</button>
+            </div>
+            <p class="note">Fast answers sooner. Detailed spends longer thinking. Used by Tailor resume and AI review.</p>
             <div class="row-actions">
               <button type="button" id="export-data" class="ghost">Export</button>
               <button type="button" id="import-data" class="ghost">Import</button>

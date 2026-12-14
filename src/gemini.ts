@@ -3,6 +3,9 @@ import type { Profile } from "./types";
 
 export const GEMINI_MODEL = "gemini-3.8-flash";
 const KEY_STORAGE = "job-apply.gemini-key.v1";
+const THINKING_STORAGE = "job-apply.gemini-thinking.v1";
+
+export type ThinkingLevel = "low" | "medium" | "high";
 const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
 export class TailorError extends Error {
@@ -40,6 +43,23 @@ export function loadGeminiKey(): string {
 
 export function saveGeminiKey(key: string): void {
   localStorage.setItem(KEY_STORAGE, key.trim());
+}
+
+export function thinkingLevel(value: string | null): ThinkingLevel {
+  if (value === "low" || value === "medium" || value === "high") return value;
+  return "low";
+}
+
+export function loadThinkingLevel(): ThinkingLevel {
+  try {
+    return thinkingLevel(localStorage.getItem(THINKING_STORAGE));
+  } catch {
+    return "low";
+  }
+}
+
+export function saveThinkingLevel(level: ThinkingLevel): void {
+  localStorage.setItem(THINKING_STORAGE, level);
 }
 
 export function tailorPrompt(profile: Profile, job: JobFacts): string {
@@ -82,7 +102,13 @@ export function reviewPrompt(profile: Profile, job: JobFacts): string {
   ].join("\n");
 }
 
-export async function tailorResume(profile: Profile, job: JobFacts, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<TailorDraft> {
+export async function tailorResume(
+  profile: Profile,
+  job: JobFacts,
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+  thinking: ThinkingLevel = "low",
+): Promise<TailorDraft> {
   if (!job.description.trim()) throw new TailorError("Paste the job description first.");
   const text = await generateJson(
     apiKey,
@@ -97,13 +123,20 @@ export async function tailorResume(profile: Profile, job: JobFacts, apiKey: stri
     },
     0.2,
     8192,
+    thinking,
     fetchImpl,
     "Gemini returned an empty resume.",
   );
   return draftFromModel(profile, text);
 }
 
-export async function reviewResume(profile: Profile, job: JobFacts, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<AtsReview> {
+export async function reviewResume(
+  profile: Profile,
+  job: JobFacts,
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+  thinking: ThinkingLevel = "low",
+): Promise<AtsReview> {
   if (!job.description.trim()) throw new TailorError("Paste the job description first.");
   const text = await generateJson(
     apiKey,
@@ -119,7 +152,8 @@ export async function reviewResume(profile: Profile, job: JobFacts, apiKey: stri
       required: ["score", "matched", "missing", "phrasing"],
     },
     0,
-    2048,
+    8192,
+    thinking,
     fetchImpl,
     "Gemini returned an empty review.",
   );
@@ -196,6 +230,7 @@ async function generateJson(
   schema: object,
   temperature: number,
   maxOutputTokens: number,
+  thinking: ThinkingLevel,
   fetchImpl: typeof fetch,
   emptyMessage: string,
 ): Promise<string> {
@@ -217,6 +252,7 @@ async function generateJson(
           maxOutputTokens,
           responseMimeType: "application/json",
           responseSchema: schema,
+          thinkingConfig: { thinkingLevel: thinking },
         },
       }),
     });

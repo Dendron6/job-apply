@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { approveAddedSkills, draftFromModel, reviewFromModel, reviewPrompt, reviewResume, tailorPrompt, tailorResume, TailorError } from "./gemini";
+import { approveAddedSkills, draftFromModel, reviewFromModel, reviewPrompt, reviewResume, tailorPrompt, tailorResume, TailorError, thinkingLevel } from "./gemini";
 import { emptyProfile, type Profile } from "./types";
 
 function profile(patch: Partial<Profile> = {}): Profile {
@@ -112,6 +112,7 @@ describe("gemini tailor", () => {
     expect(String(call?.[0])).toContain("gemini-3.8-flash");
     const init = call?.[1];
     expect(init?.headers).toMatchObject({ "x-goog-api-key": "test-key" });
+    expect(String(init?.body)).toContain('"thinkingLevel":"low"');
     expect(String(init?.body)).not.toContain("ada@example.com");
   });
 
@@ -183,7 +184,24 @@ describe("gemini review", () => {
     expect(String(call?.[0])).toContain("gemini-3.8-flash");
     const init = call?.[1];
     expect(init?.headers).toMatchObject({ "x-goog-api-key": "test-key" });
+    expect(String(init?.body)).toContain('"thinkingLevel":"low"');
     expect(String(init?.body)).not.toContain("ada@example.com");
     expect(String(init?.body)).not.toContain("555-0100");
+  });
+
+  it("sends a deeper thinking level when one is chosen", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => {
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: JSON.stringify({ score: 40, matched: [], missing: ["Selenium"], phrasing: [] }) }] } }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+    await reviewResume(profile(), { company: "Acme", role: "QA", description: "Playwright" }, "test-key", fetchImpl, "high");
+    expect(thinkingLevel(null)).toBe("low");
+    expect(thinkingLevel("medium")).toBe("medium");
+    expect(thinkingLevel("minimal")).toBe("low");
+    expect(String(fetchImpl.mock.calls[0]?.[1]?.body)).toContain('"thinkingLevel":"high"');
   });
 });
