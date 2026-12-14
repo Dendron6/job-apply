@@ -45,6 +45,7 @@ import { applicationPage, listOrder, orderedApplications, pageChoice, statusFilt
 import { responseSplit, scoreAverages, statusCounts, tailorLift, weeklyCounts } from "./stats";
 import { exportData, importData, loadApplications, loadProfile, saveApplications, saveProfile } from "./storage";
 import "./style.css";
+import { paintFavicon } from "./favicon";
 import { setThemeChoiceEnabled, startTheme } from "./theme";
 import { emptyProfile, STATUSES, type Analysis, type Application, type Profile, type Status } from "./types";
 
@@ -400,6 +401,7 @@ function showSettingsTab(tab: SettingsTab): void {
 
 function applyAccentChoice(accent: Accent): void {
   applyAccent(accent);
+  paintFavicon();
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-accent-choice]")) {
     button.setAttribute("aria-pressed", String(button.dataset.accentChoice === accent));
   }

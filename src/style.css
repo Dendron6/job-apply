@@ -167,12 +167,11 @@ kbd {
 .brand-mark {
   flex: none;
   display: block;
-  width: 28px;
   height: 28px;
   color: var(--primary);
 }
 
-.brand-mark svg { display: block; width: 28px; height: 28px; }
+.brand-mark svg { display: block; height: 28px; width: auto; }
 
 .brand h1 {
   margin-left: 4px;

@@ -1,3 +1,5 @@
+import { paintFavicon } from "./favicon";
+
 export const THEME_STORAGE_KEY = "job-apply.theme.v1";
 export const NIGHT_START = 19;
 export const NIGHT_END = 7;
@@ -57,6 +59,7 @@ export function startTheme(): void {
     const choice = themeChoiceForScreen(readChoice(), allowSavedChoice);
     const theme = resolveTheme(choice, media.matches, new Date().getHours());
     document.documentElement.dataset.theme = theme;
+    paintFavicon();
     for (const button of document.querySelectorAll<HTMLButtonElement>("[data-theme-choice]")) {
       button.setAttribute("aria-pressed", button.dataset.themeChoice === choice ? "true" : "false");
     }
