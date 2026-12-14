@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { approveAddedSkills, draftFromModel, geminiModel, reviewFromModel, reviewPrompt, reviewResume, tailorPrompt, tailorResume, TailorError, testGeminiKey, thinkingLevel } from "./gemini";
+import { approveAddedSkills, draftFromModel, geminiModel, geminiModelLabel, reviewFromModel, reviewPrompt, reviewResume, tailorPrompt, tailorResume, TailorError, testGeminiKey, thinkingLabel, thinkingLevel } from "./gemini";
 import { emptyProfile, type Profile } from "./types";
 
 function profile(patch: Partial<Profile> = {}): Profile {
@@ -233,6 +233,8 @@ describe("gemini review", () => {
     expect(thinkingLevel("minimal")).toBe("low");
     expect(geminiModel(null)).toBe("gemini-3.8-flash");
     expect(geminiModel("gemini-4-hydrogen")).toBe("gemini-4-hydrogen");
+    expect(geminiModelLabel("gemini-4-hydrogen")).toBe("4 Hydrogen");
+    expect(thinkingLabel("high")).toBe("Detailed");
     expect(geminiModel("gemini-3.6-flash")).toBe("gemini-3.6-flash");
     expect(geminiModel("gemini-2.5-pro")).toBe("gemini-3.8-flash");
     await reviewResume(profile(), { company: "Acme", role: "QA", description: "Playwright" }, "test-key", fetchImpl, "low", "gemini-3.6-flash");

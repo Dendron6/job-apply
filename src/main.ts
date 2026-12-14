@@ -18,7 +18,7 @@ import { accountName, keepAccountMetadata, nameFromMetadata } from "./account-na
 import { supabase } from "./supabase";
 import { analyze, catalogLabels } from "./ats";
 import { bookmarkletHref, captureFromHash, fieldsFromCapture } from "./capture";
-import { approveAddedSkills, geminiModel, loadGeminiKey, loadGeminiModel, loadThinkingLevel, removeGeminiKey, reviewResume, saveGeminiKey, saveGeminiModel, saveThinkingLevel, tailorResume, TailorError, testGeminiKey, thinkingLevel, type AtsReview, type GeminiModel, type TailorDraft, type ThinkingLevel } from "./gemini";
+import { approveAddedSkills, geminiModel, geminiModelLabel, loadGeminiKey, loadGeminiModel, loadThinkingLevel, removeGeminiKey, reviewResume, saveGeminiKey, saveGeminiModel, saveThinkingLevel, tailorResume, TailorError, testGeminiKey, thinkingLabel, thinkingLevel, type AtsReview, type GeminiModel, type TailorDraft, type ThinkingLevel } from "./gemini";
 import {
   ACCENT_STORAGE_KEY,
   accentChoice,
@@ -592,7 +592,7 @@ async function tailorCurrentJob(): Promise<void> {
   action = "tailor";
   button.disabled = true;
   button.textContent = "Tailoring…";
-  showAction("Tailoring", "Wait until this finishes.");
+  showAction("Tailoring", "Wait until this finishes.", true);
   try {
     const draft = await tailorResume(
       profile,
@@ -622,10 +622,13 @@ async function tailorCurrentJob(): Promise<void> {
   }
 }
 
-function showAction(title: string, note: string): void {
+function showAction(title: string, note: string, gemini = false): void {
   closeBookmark();
   byId("busy-title").textContent = title;
   byId("busy-note").textContent = note;
+  const modelLine = byId("busy-model");
+  modelLine.hidden = !gemini;
+  modelLine.textContent = gemini ? `${geminiModelLabel(loadGeminiModel())} · ${thinkingLabel(loadThinkingLevel())}` : "";
   byId("tailor-overlay").hidden = false;
   document.documentElement.classList.add("is-tailoring");
 }
@@ -1102,7 +1105,7 @@ async function reviewCurrentJob(): Promise<void> {
   action = "review";
   button.disabled = true;
   button.textContent = "Reviewing…";
-  showAction("Reviewing", "Wait until this finishes.");
+  showAction("Reviewing", "Wait until this finishes.", true);
   try {
     const review = await reviewResume(
       profile,

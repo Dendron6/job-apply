@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Easy Apply</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <script>
       (function () {
         try {
@@ -277,7 +278,7 @@
       <section id="gate" class="gate">
         <canvas id="gate-field" class="gate-field" aria-hidden="true"></canvas>
         <div class="gate-brand">
-          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="8" fill="currentColor"/><path fill="var(--primary-ink)" d="M7.6 8.4c0-1.1.9-2 2-2H17.4L24.6 13.6V23.8c0 1.1-.9 2-2 2H9.6c-1.1 0-2-.9-2-2V8.4z"/><path fill="currentColor" opacity=".4" d="M17.4 6.4 24.6 13.6h-5.2c-1.1 0-2-.9-2-2V6.4z"/><rect x="10.2" y="9.2" width="5.6" height="1.5" rx=".75" fill="currentColor"/><rect x="10.2" y="12" width="4" height="1.5" rx=".75" fill="currentColor" opacity=".45"/><path d="M11.6 19.2 14.7 22.4 21.2 15.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           <span>Easy Apply</span>
         </div>
         <div class="gate-card">
@@ -331,7 +332,7 @@
       <div id="workspace" hidden>
       <header class="topbar">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="8" fill="currentColor"/><path fill="var(--primary-ink)" d="M7.6 8.4c0-1.1.9-2 2-2H17.4L24.6 13.6V23.8c0 1.1-.9 2-2 2H9.6c-1.1 0-2-.9-2-2V8.4z"/><path fill="currentColor" opacity=".4" d="M17.4 6.4 24.6 13.6h-5.2c-1.1 0-2-.9-2-2V6.4z"/><rect x="10.2" y="9.2" width="5.6" height="1.5" rx=".75" fill="currentColor"/><rect x="10.2" y="12" width="4" height="1.5" rx=".75" fill="currentColor" opacity=".45"/><path d="M11.6 19.2 14.7 22.4 21.2 15.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           <h1>Easy Apply</h1>
           <p class="brand-tag">Match a resume to a job and keep a list of applications.</p>
         </div>
@@ -589,6 +590,7 @@
       <div class="tailor-status">
         <span class="spinner" aria-hidden="true"></span>
         <p id="busy-title" class="tailor-status-title">Tailoring</p>
+        <p id="busy-model" class="tailor-status-model" hidden></p>
         <p id="busy-note" class="tailor-status-note">Wait until this finishes.</p>
       </div>
     </div>

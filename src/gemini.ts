@@ -55,8 +55,29 @@ export function removeGeminiKey(): void {
   localStorage.removeItem(KEY_STORAGE);
 }
 
+const MODEL_LABELS: Record<GeminiModel, string> = {
+  "gemini-4-hydrogen": "4 Hydrogen",
+  "gemini-3.8-flash": "3.8 Flash",
+  "gemini-3.6-flash": "3.6 Flash",
+  "gemini-3.5-flash-lite": "3.5 Lite",
+};
+
+const THINKING_LABELS: Record<ThinkingLevel, string> = {
+  low: "Fast",
+  medium: "Balanced",
+  high: "Detailed",
+};
+
 export function geminiModel(value: string | null): GeminiModel {
   return (GEMINI_MODELS as readonly string[]).includes(value ?? "") ? (value as GeminiModel) : GEMINI_MODEL;
+}
+
+export function geminiModelLabel(model: GeminiModel): string {
+  return MODEL_LABELS[model];
+}
+
+export function thinkingLabel(level: ThinkingLevel): string {
+  return THINKING_LABELS[level];
 }
 
 export function loadGeminiModel(): GeminiModel {
