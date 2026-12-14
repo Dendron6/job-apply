@@ -56,6 +56,7 @@
             <button type="button" role="menuitem" data-open-settings="general">Settings<kbd>Ctrl ,</kbd></button>
             <button type="button" role="menuitem" data-open-settings="data">Export and import</button>
             <button type="button" role="menuitem" data-open-settings="shortcuts">Keyboard shortcuts</button>
+            <button type="button" role="menuitem" data-open-settings="guide">How it works</button>
           </div>
           <div class="menu-items">
             <button type="button" role="menuitem" id="sign-out" class="menu-danger">Sign out</button>
@@ -72,6 +73,7 @@
             <button type="button" role="tab" id="tab-ai" data-settings-tab="ai" aria-controls="section-ai" aria-selected="false">AI</button>
             <button type="button" role="tab" id="tab-data" data-settings-tab="data" aria-controls="section-data" aria-selected="false">Data</button>
             <button type="button" role="tab" id="tab-shortcuts" data-settings-tab="shortcuts" aria-controls="section-shortcuts" aria-selected="false">Shortcuts</button>
+            <button type="button" role="tab" id="tab-guide" data-settings-tab="guide" aria-controls="section-guide" aria-selected="false">How it works</button>
           </nav>
           <div class="settings-body">
             <button type="button" class="settings-close" data-close-settings aria-label="Close settings">
@@ -204,6 +206,57 @@
                 <div><dt><kbd>Esc</kbd></dt><dd>Close menus and windows</dd></div>
               </dl>
               <p class="note">On a Mac, use Cmd instead of Ctrl.</p>
+            </section>
+
+            <section id="section-guide" class="settings-section" role="tabpanel" aria-labelledby="tab-guide" data-settings-section="guide" hidden>
+              <h3>How it works</h3>
+              <p class="guide-lead">The profile comes first. The numbered steps match the four steps on the main screen.</p>
+              <div class="guide-profile">
+                <h4>Profile</h4>
+                <p>The profile is the only source. Load a PDF or type it in. Skills, summary and experience are what every score and every tailored resume come from.</p>
+              </div>
+              <ol class="guide-steps">
+                <li>
+                  <span class="step-num" aria-hidden="true">1</span>
+                  <div>
+                    <h4>Paste the job</h4>
+                    <p>Company, role and the job description. The description is what the resume is checked against.</p>
+                  </div>
+                </li>
+                <li>
+                  <span class="step-num" aria-hidden="true">2</span>
+                  <div>
+                    <h4>Check the match</h4>
+                    <p>Skill match runs in the browser right away. It counts required skills from the description that already appear in the profile. “A or B” counts when the profile has one of them. Years in the description are shown beside the score. The percent counts skills only.</p>
+                    <p>AI review is optional. It sends the resume text and the job to Gemini and returns a second score. It needs the API key from the AI tab.</p>
+                  </div>
+                </li>
+                <li>
+                  <span class="step-num" aria-hidden="true">3</span>
+                  <div>
+                    <h4>Tailor the resume</h4>
+                    <p>Gemini rewrites the summary and experience for this job, using only what the profile already says. New skills stay out of the draft, so the skill-match percent often stays the same. Read the draft, then Accept or Reject.</p>
+                    <p>Accept marks step 3 done and shows “Tailored resume ready”. Step 4 then saves that version. View opens the draft again. Discard removes it, and step 4 saves the profile resume.</p>
+                    <p>Tailor again writes a new draft. Rejecting that draft keeps the one you already accepted.</p>
+                    <p>Changing the job description or the profile clears the tailored resume, because it was written for the old text. A message says so.</p>
+                  </div>
+                </li>
+                <li>
+                  <span class="step-num" aria-hidden="true">4</span>
+                  <div>
+                    <h4>Save</h4>
+                    <p>Add to list stores the application with its scores and a PDF of the resume named on step 4: Tailored resume or Profile resume. The status starts as the default from General.</p>
+                  </div>
+                </li>
+              </ol>
+              <div class="guide-block">
+                <h4>Scores</h4>
+                <p>Original is the profile against this job. Tailored is the accepted rewrite against the same job. AI is Gemini’s opinion and stays empty until you run AI review.</p>
+              </div>
+              <div class="guide-block">
+                <h4>What stays private</h4>
+                <p>The Gemini key stays in this browser and is not saved to your account. Your name, email, phone, city and links are not sent to Gemini. Gemini receives the target role, summary, skills, experience, projects, education and the job text. Profile and applications sync to your account. Export makes a backup file on this computer.</p>
+              </div>
             </section>
           </div>
         </div>

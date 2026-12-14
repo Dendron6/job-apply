@@ -335,7 +335,7 @@ function wireSettings(): void {
   window.setInterval(renderSync, 30_000);
 }
 
-const SETTINGS_TABS = ["general", "ai", "data", "shortcuts"] as const;
+const SETTINGS_TABS = ["general", "ai", "data", "shortcuts", "guide"] as const;
 type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 function settingsTab(value: string | undefined): SettingsTab {
@@ -377,6 +377,10 @@ function showSettingsTab(tab: SettingsTab): void {
     const selected = button.dataset.settingsTab === tab;
     button.setAttribute("aria-selected", String(selected));
     button.tabIndex = selected ? 0 : -1;
+    if (selected) {
+      const nav = button.parentElement;
+      requestAnimationFrame(() => nav?.scrollTo({ left: Math.max(0, button.offsetLeft - 12) }));
+    }
   }
   for (const section of document.querySelectorAll<HTMLElement>("[data-settings-section]")) {
     section.hidden = section.dataset.settingsSection !== tab;
