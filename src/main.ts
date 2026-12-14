@@ -104,8 +104,8 @@ let keyCheck: "idle" | "checking" | "ok" | "failed" = "idle";
 const skillInput = byId<HTMLInputElement>("skill-input");
 
 const BOOKMARK_DRAGGED_KEY = "job-apply.bookmark-dragged.v1";
-const BOOKMARK_HINT = "Drag this up to the bookmarks bar. On a job page, click it.";
-const BOOKMARK_HINT_DONE = "Now click it on an open job page.";
+const BOOKMARK_HINT = "Drag this up to the bookmarks bar. On a job page, click it. On LinkedIn, open one job on the right first.";
+const BOOKMARK_HINT_DONE = "Now click it on an open job page. On LinkedIn, open one job on the right first.";
 
 startTheme();
 startGateField();

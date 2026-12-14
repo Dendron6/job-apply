@@ -1,5 +1,117 @@
 import { describe, expect, it } from "vitest";
-import { bookmarkletHref, captureFromHash, fieldsFromCapture } from "./capture";
+import { bookmarkletHref, captureFromHash, collectJob, fieldsFromCapture } from "./capture";
+
+type Fake = {
+  id?: string;
+  tag?: string;
+  classes?: string[];
+  testId?: string;
+  href?: string;
+  property?: string;
+  content?: string;
+  text?: string;
+  html?: string;
+  type?: string;
+  label?: string;
+  parent?: Fake | null;
+  children?: Fake[];
+  onClick?: (node: Fake) => void;
+};
+
+function mount(node: Fake, parent: Fake | null = null): void {
+  node.parent = parent;
+  node.children ??= [];
+  for (const child of node.children) mount(child, node);
+}
+
+function innerText(node: Fake): string {
+  return [node.text ?? "", ...(node.children ?? []).map(innerText)].filter(Boolean).join("\n").trim();
+}
+
+function innerHTML(node: Fake): string {
+  if (node.html) return node.html;
+  return `${node.href ?? ""}${(node.children ?? []).map(innerHTML).join("")}`;
+}
+
+function matches(node: Fake, selector: string): boolean {
+  if (selector.startsWith("#")) return node.id === selector.slice(1);
+  if (selector.startsWith(".")) return (node.classes ?? []).includes(selector.slice(1));
+  const testId = selector.match(/^\[data-testid="([^"]+)"\]$/);
+  if (testId) return node.testId === testId[1];
+  const attr = selector.match(/^(\w+)\[([\w-]+)\*='([^']+)'\]$/);
+  if (attr) return node.tag === attr[1] && attr[2] === "href" && (node.href ?? "").includes(attr[3] ?? "");
+  const meta = selector.match(/^meta\[property="([^"]+)"\]$/);
+  if (meta) return node.tag === "meta" && node.property === meta[1];
+  return node.tag === selector;
+}
+
+type El = {
+  innerText: string;
+  innerHTML: string;
+  content?: string;
+  parentElement: El | null;
+  closest(selector: string): El | null;
+  querySelector(selector: string): El | null;
+  querySelectorAll(selector: string): El[];
+  getAttribute(name: string): string | null;
+  click(): void;
+};
+
+function page(title: string, body: Fake) {
+  const root: Fake = { tag: "document", children: [body] };
+  mount(root);
+  const cache = new Map<Fake, El>();
+  function element(node: Fake): El {
+    const cached = cache.get(node);
+    if (cached) return cached;
+    const el = {
+      get innerText() { return innerText(node); },
+      get innerHTML() { return innerHTML(node); },
+      content: node.content,
+      get parentElement() {
+        if (!node.parent || node.parent.tag === "document") return null;
+        return element(node.parent);
+      },
+      closest(selector: string) {
+        const parts = selector.split(",").map((part) => part.trim());
+        let current: Fake | null | undefined = node;
+        while (current && current.tag !== "document") {
+          if (parts.some((part) => matches(current as Fake, part))) return element(current);
+          current = current.parent;
+        }
+        return null;
+      },
+      querySelector: (selector: string) => element(node).querySelectorAll(selector)[0] ?? null,
+      querySelectorAll: (selector: string) => {
+        const parts = selector.split(",").map((part) => part.trim());
+        const found: Fake[] = [];
+        const walk = (current: Fake) => {
+          for (const child of current.children ?? []) {
+            if (parts.some((part) => matches(child, part))) found.push(child);
+            walk(child);
+          }
+        };
+        walk(node);
+        return found.map(element);
+      },
+      getAttribute: (name: string) => {
+        if (name === "aria-label") return node.label ?? null;
+        if (name === "type") return node.type ?? null;
+        if (name === "content") return node.content ?? null;
+        return null;
+      },
+      click: () => node.onClick?.(node),
+    };
+    cache.set(node, el);
+    return el;
+  }
+  return {
+    title,
+    body: element(body),
+    querySelector: (selector: string) => element(root).querySelector(selector),
+    querySelectorAll: (selector: string) => element(root).querySelectorAll(selector),
+  };
+}
 
 describe("fieldsFromCapture", () => {
   it("reads a role at a company from the page title", () => {
@@ -44,6 +156,90 @@ describe("bookmarkletHref", () => {
     expect(href.startsWith("javascript:")).toBe(true);
     const code = href.slice("javascript:".length);
     expect(code).toContain("https://dendron6.github.io/job-apply/");
+    expect(code).toContain("currentJobId");
+    expect(code).toContain("Open one job on the right, then try again.");
     expect(() => new Function(`"use strict";${code}`)).not.toThrow();
+  });
+});
+
+const longJob = `${"Requirements\n- Playwright and TypeScript.\n".repeat(8)}About the team.`;
+
+describe("collectJob", () => {
+  it("reads only the open LinkedIn job, not the list beside it", () => {
+    const doc = page("(8) QA Engineer jobs in Kyiv | LinkedIn", {
+      tag: "body",
+      children: [
+        {
+          classes: ["jobs-search-results-list"],
+          children: [
+            { classes: ["jobs-description__content"], text: `${longJob}\nJob card one\nJob card two` },
+            { tag: "h1", text: "Job card one" },
+          ],
+        },
+        {
+          children: [
+            { classes: ["job-details-jobs-unified-top-card__job-title"], text: "QA Engineer" },
+            { tag: "a", href: "https://www.linkedin.com/company/acme/", text: "Acme · Full-time" },
+            { id: "job-details", text: longJob },
+          ],
+        },
+      ],
+    });
+    const capture = collectJob(doc, "https://www.linkedin.com/jobs/search-results/?currentJobId=4242&keywords=qa");
+    expect(capture.text).toBe(longJob);
+    expect(capture.text).not.toContain("Job card one");
+    expect(capture.role).toBe("QA Engineer");
+    expect(capture.company).toBe("Acme");
+    expect(capture.url).toBe("https://www.linkedin.com/jobs/view/4242/");
+    const fields = fieldsFromCapture(capture);
+    expect(fields.role).toBe("QA Engineer");
+    expect(fields.company).toBe("Acme");
+  });
+
+  it("reads the new LinkedIn detail box and ignores a missing panel", () => {
+    const doc = page("Jobs | LinkedIn", {
+      tag: "body",
+      children: [
+        { tag: "main", text: `${"Easy Apply\nPosted\nViewed\nActively reviewing\n".repeat(3)}${longJob}` },
+        {
+          children: [
+            { tag: "h2", text: "About the job" },
+            { tag: "h1", text: "QA Engineer" },
+            { testId: "expandable-text-box", text: longJob, href: "/jobs/view/77/" },
+          ],
+        },
+      ],
+    });
+    const capture = collectJob(doc, "https://www.linkedin.com/jobs/search-results/?currentJobId=77");
+    expect(capture.text).toBe(longJob);
+    expect(capture.role).toBe("QA Engineer");
+    expect(capture.url).toBe("https://www.linkedin.com/jobs/view/77/");
+
+    const empty = collectJob(page("Jobs | LinkedIn", {
+      tag: "body",
+      children: [{ tag: "main", text: longJob }],
+    }), "https://www.linkedin.com/jobs/search-results/?currentJobId=77");
+    expect(empty.text).toBe("");
+  });
+
+  it("still reads an ordinary job page from the posting, then the page", () => {
+    const posting = collectJob(page("Engineer at Acme", {
+      tag: "body",
+      children: [
+        { tag: "h1", text: "Engineer" },
+        { classes: ["posting-page"], text: longJob },
+        { tag: "main", text: `${longJob}\nFooter` },
+      ],
+    }), "https://boards.greenhouse.io/acme/jobs/1");
+    expect(posting.text).toBe(longJob);
+    expect(posting.role).toBe("Engineer");
+
+    const body = collectJob(page("Engineer at Acme | Acme", {
+      tag: "body",
+      text: longJob,
+      children: [{ tag: "h1", text: "Engineer" }],
+    }), "https://example.com/jobs/1");
+    expect(body.text).toContain("Requirements");
+    expect(body.title).toContain("Acme");
   });
 });
