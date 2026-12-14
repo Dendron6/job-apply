@@ -27,12 +27,14 @@ create table if not exists public.applications (
   created_at timestamptz not null default now(),
   score integer,
   tailored_score integer,
+  ai_score integer,
   notes text not null default '',
   headline text not null default '',
   resume_name text not null default ''
 );
 
 alter table public.applications add column if not exists tailored_score integer;
+alter table public.applications add column if not exists ai_score integer;
 
 create index if not exists applications_user_id_idx on public.applications (user_id);
 

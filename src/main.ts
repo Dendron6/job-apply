@@ -18,7 +18,7 @@ import { accountName, keepAccountMetadata, nameFromMetadata } from "./account-na
 import { supabase } from "./supabase";
 import { analyze, catalogLabels } from "./ats";
 import { bookmarkletHref, captureFromHash, fieldsFromCapture } from "./capture";
-import { approveAddedSkills, loadGeminiKey, saveGeminiKey, tailorResume, TailorError, type TailorDraft } from "./gemini";
+import { approveAddedSkills, loadGeminiKey, reviewResume, saveGeminiKey, tailorResume, TailorError, type AtsReview, type TailorDraft } from "./gemini";
 import { textFromPdf } from "./pdf-text";
 import { coverLetter, resumeText, tailoredHeadline } from "./resume";
 import { allResumes, clearResumes, decodeBytes, deleteResume, encodeBytes, getResume, putResume } from "./resume-files";
@@ -61,11 +61,14 @@ let lastAnalysis: Analysis | null = null;
 let toastTimer = 0;
 let saving = false;
 let tailoring = false;
-let action: "analyze" | "tailor" | "save" | null = null;
+let action: "analyze" | "tailor" | "save" | "review" | null = null;
 let analyzeGeneration = 0;
 const ACTION_HOLD_MS = 1500;
 let tailorGeneration = 0;
 let tailoredDraft: TailorDraft | null = null;
+let reviewGeneration = 0;
+let aiReview: AtsReview | null = null;
+let aiReviewOfTailored = false;
 let accountUserId: string | null = null;
 let accountDisplayName = "";
 let accountMetadata: Record<string, unknown> | undefined;
@@ -119,6 +122,10 @@ function wireEvents(): void {
     if (file) void loadProfileFromPdf(file);
   });
   byId<HTMLTextAreaElement>("jd").addEventListener("input", clearTailor);
+  byId<HTMLFormElement>("job-form").addEventListener("input", (event) => {
+    const id = (event.target as HTMLElement).id;
+    if (id === "company" || id === "role" || id === "url") discardAiReview();
+  });
   byId<HTMLInputElement>("gemini-key").addEventListener("input", () => {
     saveGeminiKey(byId<HTMLInputElement>("gemini-key").value);
   });
@@ -127,6 +134,9 @@ function wireEvents(): void {
   });
   byId("tailor").addEventListener("click", () => {
     void tailorCurrentJob();
+  });
+  byId("ai-review-button").addEventListener("click", () => {
+    void reviewCurrentJob();
   });
   byId("reject-tailor").addEventListener("click", clearTailor);
   byId("accept-tailor").addEventListener("click", acceptTailor);
@@ -315,7 +325,7 @@ function scoreOpenJob(): void {
 }
 
 async function runAnalysis(): Promise<void> {
-  if (action === "tailor" || action === "save" || entering) return;
+  if (action === "tailor" || action === "save" || action === "review" || entering) return;
   const generation = ++analyzeGeneration;
   action = "analyze";
   try {
@@ -398,9 +408,17 @@ function wait(ms: number): Promise<void> {
 
 function clearTailor(): void {
   tailorGeneration += 1;
+  discardAiReview();
   tailoredDraft = null;
   closeTailorReview();
   setResumeNote("Add to list saves a PDF of the profile. After Tailor resume, it saves that draft instead.");
+}
+
+function discardAiReview(): void {
+  reviewGeneration += 1;
+  aiReview = null;
+  aiReviewOfTailored = false;
+  document.getElementById("ai-review")?.remove();
 }
 
 function acceptTailor(): void {
@@ -412,6 +430,7 @@ function acceptTailor(): void {
     (skill) => !draft.profile.skills.some((current) => current.toLowerCase() === skill.toLowerCase()),
   );
   tailoredDraft = approved;
+  discardAiReview();
   const description = byId<HTMLTextAreaElement>("jd").value;
   const score = analyze(approved.profile, description).score;
   closeTailorReview();
@@ -715,6 +734,109 @@ function renderAnalysis(analysis: Analysis): void {
   headline.className = "note";
   headline.textContent = tailoredHeadline(readProfile(), analysis);
   body.append(headline);
+  appendAiReview(body);
+}
+
+async function reviewCurrentJob(): Promise<void> {
+  if (action) return;
+  commitSkillInput(true);
+  if (tailoredDraft && tailoredDraft.addedSkills.length > 0) {
+    toast(`Include ${formatAdded(tailoredDraft.addedSkills)} in this PDF from the review, or reject the draft.`);
+    return;
+  }
+  const ofTailored = tailoredDraft !== null;
+  const profile = tailoredDraft?.profile ?? readProfile();
+  if (!profileHasContent(profile)) {
+    toast("Fill in the profile first");
+    return;
+  }
+  const description = byId<HTMLTextAreaElement>("jd").value;
+  if (!description.trim()) {
+    toast("Paste the job description first");
+    return;
+  }
+  if (!byId<HTMLInputElement>("gemini-key").value.trim()) {
+    toast("Paste a Gemini API key first.");
+    return;
+  }
+  const generation = ++reviewGeneration;
+  const button = byId<HTMLButtonElement>("ai-review-button");
+  action = "review";
+  button.disabled = true;
+  button.textContent = "Reviewing…";
+  showAction("Reviewing", "Wait until this finishes.");
+  try {
+    const review = await reviewResume(
+      profile,
+      { company: value("company"), role: value("role"), description },
+      byId<HTMLInputElement>("gemini-key").value,
+    );
+    if (generation !== reviewGeneration) return;
+    aiReview = review;
+    aiReviewOfTailored = ofTailored;
+    const analysis = analyze(readProfile(), description);
+    lastAnalysis = analysis;
+    renderAnalysis(analysis);
+  } catch (error) {
+    if (generation !== reviewGeneration) return;
+    toast(error instanceof TailorError ? error.message : "Could not review the resume");
+  } finally {
+    button.disabled = false;
+    button.textContent = "AI review";
+    if (action === "review") {
+      action = null;
+      hideAction();
+    }
+  }
+}
+
+function appendAiReview(body: HTMLElement): void {
+  const review = aiReview;
+  if (!review) return;
+  const section = document.createElement("section");
+  section.id = "ai-review";
+  section.className = "ai-review";
+  const scoreLine = document.createElement("div");
+  scoreLine.className = "score-line";
+  const score = document.createElement("div");
+  score.className = "score-num ai";
+  score.style.color = scoreColor(review.score);
+  score.textContent = `${review.score}%`;
+  const caption = document.createElement("p");
+  caption.className = "score-caption";
+  caption.textContent = aiReviewOfTailored
+    ? "Gemini's read of the tailored resume for an ATS screen. Separate from the skill match above."
+    : "Gemini's read of the written resume for an ATS screen. Separate from the skill match above.";
+  scoreLine.append(score, caption);
+  section.append(scoreLine);
+  section.append(tagBlock("Covered", review.matched, "tag"));
+  section.append(tagBlock("Not shown", review.missing, "tag miss"));
+  section.append(noteList("Wording", review.phrasing));
+  body.append(section);
+}
+
+function noteList(title: string, lines: string[]): HTMLElement {
+  const wrap = document.createElement("div");
+  const heading = document.createElement("p");
+  heading.className = "group-title";
+  heading.textContent = title;
+  wrap.append(heading);
+  if (lines.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "note";
+    empty.textContent = "None";
+    wrap.append(empty);
+    return wrap;
+  }
+  const list = document.createElement("ul");
+  list.className = "ai-notes";
+  for (const line of lines) {
+    const item = document.createElement("li");
+    item.textContent = line;
+    list.append(item);
+  }
+  wrap.append(list);
+  return wrap;
 }
 
 function tagBlock(title: string, labels: string[], className: string): HTMLElement {
@@ -775,6 +897,7 @@ async function saveApplication(): Promise<void> {
       createdAt: new Date().toISOString(),
       score: analysis.score,
       tailoredScore: tailoredAnalysis?.score ?? null,
+      aiScore: aiReview?.score ?? null,
       notes: value("notes").trim(),
       headline: tailoredHeadline(profile, analysis),
       resumeName: "",
@@ -988,6 +1111,7 @@ function applicationRow(application: Application): HTMLTableRowElement {
   row.append(cell(application.role || "—"));
   row.append(scoreCell(application.score));
   row.append(scoreCell(application.tailoredScore));
+  row.append(scoreCell(application.aiScore));
 
   const statusCell = document.createElement("td");
   const select = document.createElement("select");

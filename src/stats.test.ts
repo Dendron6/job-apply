@@ -12,6 +12,7 @@ function application(status: Status, createdAt: string, score: number | null = n
     createdAt,
     score,
     tailoredScore,
+    aiScore: null,
     notes: "",
     headline: "",
     resumeName: "",

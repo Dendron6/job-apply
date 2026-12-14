@@ -17,6 +17,13 @@ export type TailorDraft = {
   addedSkills: string[];
 };
 
+export type AtsReview = {
+  score: number;
+  matched: string[];
+  missing: string[];
+  phrasing: string[];
+};
+
 type JobFacts = {
   company: string;
   role: string;
@@ -36,14 +43,7 @@ export function saveGeminiKey(key: string): void {
 }
 
 export function tailorPrompt(profile: Profile, job: JobFacts): string {
-  const facts = {
-    targetTitle: profile.targetTitle.trim(),
-    summary: profile.summary.trim(),
-    skills: profile.skills,
-    experience: profile.experience.trim(),
-    projects: profile.projects.trim(),
-    education: profile.education.trim(),
-  };
+  const facts = resumeFacts(profile);
   return [
     "Rewrite this QA resume so it speaks to one job. Use only facts already written below.",
     "Do not add employers, dates, schools, tools, programming languages, or years.",
@@ -62,43 +62,88 @@ export function tailorPrompt(profile: Profile, job: JobFacts): string {
   ].join("\n");
 }
 
+export function reviewPrompt(profile: Profile, job: JobFacts): string {
+  const facts = resumeFacts(profile);
+  return [
+    "Read this resume against one job and judge an ATS screen.",
+    "Use only facts already written below. Do not assume tools, languages, employers, or years that are not written.",
+    "Score from 0 to 100 for how much of the job's required wording is already present in the resume text.",
+    "matched: short phrases from the job that the resume already covers.",
+    "missing: required items the resume does not show. Leave out nice-to-have items.",
+    "phrasing: short notes about wording already in the resume that an ATS can miss, such as an acronym with no spelled-out name.",
+    "Do not suggest adding a skill, tool, or employer the resume does not already show.",
+    "Return JSON with score, matched, missing, and phrasing.",
+    "",
+    `Resume JSON:\n${JSON.stringify(facts)}`,
+    "",
+    `Company: ${job.company.trim() || "Unknown"}`,
+    `Role: ${job.role.trim() || facts.targetTitle || "QA Engineer"}`,
+    `Job description:\n${job.description.trim().slice(0, 20000)}`,
+  ].join("\n");
+}
+
 export async function tailorResume(profile: Profile, job: JobFacts, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<TailorDraft> {
-  const key = apiKey.trim();
-  if (!key) throw new TailorError("Paste a Gemini API key first.");
   if (!job.description.trim()) throw new TailorError("Paste the job description first.");
-
-  let response: Response;
-  try {
-    response = await fetchImpl(ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": key,
+  const text = await generateJson(
+    apiKey,
+    tailorPrompt(profile, job),
+    {
+      type: "OBJECT",
+      properties: {
+        summary: { type: "STRING" },
+        experience: { type: "STRING" },
       },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: tailorPrompt(profile, job) }] }],
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 8192,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: "OBJECT",
-            properties: {
-              summary: { type: "STRING" },
-              experience: { type: "STRING" },
-            },
-            required: ["summary", "experience"],
-          },
-        },
-      }),
-    });
-  } catch {
-    throw new TailorError("The browser could not reach Gemini.");
-  }
+      required: ["summary", "experience"],
+    },
+    0.2,
+    8192,
+    fetchImpl,
+    "Gemini returned an empty resume.",
+  );
+  return draftFromModel(profile, text);
+}
 
-  const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw new TailorError(geminiFailure(response.status, body));
-  return draftFromModel(profile, textFromGemini(body));
+export async function reviewResume(profile: Profile, job: JobFacts, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<AtsReview> {
+  if (!job.description.trim()) throw new TailorError("Paste the job description first.");
+  const text = await generateJson(
+    apiKey,
+    reviewPrompt(profile, job),
+    {
+      type: "OBJECT",
+      properties: {
+        score: { type: "INTEGER" },
+        matched: { type: "ARRAY", items: { type: "STRING" } },
+        missing: { type: "ARRAY", items: { type: "STRING" } },
+        phrasing: { type: "ARRAY", items: { type: "STRING" } },
+      },
+      required: ["score", "matched", "missing", "phrasing"],
+    },
+    0,
+    2048,
+    fetchImpl,
+    "Gemini returned an empty review.",
+  );
+  return reviewFromModel(text);
+}
+
+export function reviewFromModel(raw: string): AtsReview {
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start === -1 || end <= start) throw new TailorError("Gemini returned an unreadable review.");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw.slice(start, end + 1));
+  } catch {
+    throw new TailorError("Gemini returned an unreadable review.");
+  }
+  if (!parsed || typeof parsed !== "object") throw new TailorError("Gemini returned an unreadable review.");
+  const record = parsed as { score?: unknown; matched?: unknown; missing?: unknown; phrasing?: unknown };
+  return {
+    score: reviewScore(record.score),
+    matched: reviewNotes(record.matched),
+    missing: reviewNotes(record.missing),
+    phrasing: reviewNotes(record.phrasing),
+  };
 }
 
 export function draftFromModel(profile: Profile, raw: string): TailorDraft {
@@ -145,12 +190,67 @@ export function readTailorJson(raw: string): { summary: string; experience: stri
   return { summary: record.summary.trim(), experience: record.experience.trim() };
 }
 
-function textFromGemini(body: unknown): string {
+async function generateJson(
+  apiKey: string,
+  prompt: string,
+  schema: object,
+  temperature: number,
+  maxOutputTokens: number,
+  fetchImpl: typeof fetch,
+  emptyMessage: string,
+): Promise<string> {
+  const key = apiKey.trim();
+  if (!key) throw new TailorError("Paste a Gemini API key first.");
+
+  let response: Response;
+  try {
+    response = await fetchImpl(ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": key,
+      },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature,
+          maxOutputTokens,
+          responseMimeType: "application/json",
+          responseSchema: schema,
+        },
+      }),
+    });
+  } catch {
+    throw new TailorError("The browser could not reach Gemini.");
+  }
+
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new TailorError(geminiFailure(response.status, body));
+  return textFromGemini(body, emptyMessage);
+}
+
+function textFromGemini(body: unknown, emptyMessage: string): string {
   if (!body || typeof body !== "object") throw new TailorError("Gemini returned an unreadable response.");
   const parts = (body as { candidates?: { content?: { parts?: { text?: string }[] } }[] }).candidates?.[0]?.content?.parts ?? [];
   const text = parts.map((part) => part.text ?? "").join("").trim();
-  if (!text) throw new TailorError("Gemini returned an empty resume.");
+  if (!text) throw new TailorError(emptyMessage);
   return text;
+}
+
+function reviewScore(value: unknown): number {
+  const score = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : Number.NaN;
+  if (!Number.isFinite(score)) throw new TailorError("Gemini returned an unreadable review.");
+  return Math.min(100, Math.max(0, Math.round(score)));
+}
+
+function reviewNotes(value: unknown): string[] {
+  if (!Array.isArray(value)) throw new TailorError("Gemini returned an unreadable review.");
+  return value
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim().replace(/\s+/g, " "))
+    .filter(Boolean)
+    .slice(0, 8)
+    .map((item) => (item.length > 160 ? `${item.slice(0, 159)}…` : item));
 }
 
 function geminiFailure(status: number, body: unknown): string {
@@ -187,4 +287,22 @@ function dateCounts(text: string): Map<string, number> {
 
 function profileFacts(profile: Profile): string {
   return [profile.targetTitle, profile.summary, profile.skills.join("\n"), profile.experience, profile.projects, profile.education].join("\n");
+}
+
+function resumeFacts(profile: Profile): {
+  targetTitle: string;
+  summary: string;
+  skills: string[];
+  experience: string;
+  projects: string;
+  education: string;
+} {
+  return {
+    targetTitle: profile.targetTitle.trim(),
+    summary: profile.summary.trim(),
+    skills: profile.skills,
+    experience: profile.experience.trim(),
+    projects: profile.projects.trim(),
+    education: profile.education.trim(),
+  };
 }

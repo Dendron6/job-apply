@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { approveAddedSkills, draftFromModel, tailorPrompt, tailorResume, TailorError } from "./gemini";
+import { approveAddedSkills, draftFromModel, reviewFromModel, reviewPrompt, reviewResume, tailorPrompt, tailorResume, TailorError } from "./gemini";
 import { emptyProfile, type Profile } from "./types";
 
 function profile(patch: Partial<Profile> = {}): Profile {
@@ -122,5 +122,68 @@ describe("gemini tailor", () => {
     await expect(
       tailorResume(profile(), { company: "Acme", role: "QA", description: "Playwright" }, "bad", fetchImpl),
     ).rejects.toThrow("This Gemini key was rejected");
+  });
+});
+
+describe("gemini review", () => {
+  it("asks for an ATS read without sending contact details", () => {
+    const prompt = reviewPrompt(profile(), { company: "Troy Web", role: "QA Engineer", description: "Playwright and SQL" });
+    expect(prompt).toContain("Do not assume tools");
+    expect(prompt).toContain("Built UI checks with Playwright.");
+    expect(prompt).toContain("Troy Web");
+    expect(prompt).not.toContain("ada@example.com");
+    expect(prompt).not.toContain("555-0100");
+    expect(prompt).not.toContain("Ada Lovelace");
+  });
+
+  it("keeps a score inside 0 to 100 and drops blank notes", () => {
+    const review = reviewFromModel(JSON.stringify({
+      score: 140,
+      matched: [" Playwright ", ""],
+      missing: ["Selenium"],
+      phrasing: ["Spell out the tool name."],
+    }));
+    expect(review).toEqual({
+      score: 100,
+      matched: ["Playwright"],
+      missing: ["Selenium"],
+      phrasing: ["Spell out the tool name."],
+    });
+  });
+
+  it("sends the resume to Gemini and reads the score", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => {
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      score: 72,
+                      matched: ["Playwright"],
+                      missing: ["Selenium"],
+                      phrasing: ["Spell out SQL."],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const review = await reviewResume(profile(), { company: "Acme", role: "QA", description: "Playwright" }, "test-key", fetchImpl);
+    expect(review.score).toBe(72);
+    expect(review.missing).toEqual(["Selenium"]);
+    const call = fetchImpl.mock.calls[0];
+    expect(String(call?.[0])).toContain("gemini-3.8-flash");
+    const init = call?.[1];
+    expect(init?.headers).toMatchObject({ "x-goog-api-key": "test-key" });
+    expect(String(init?.body)).not.toContain("ada@example.com");
+    expect(String(init?.body)).not.toContain("555-0100");
   });
 });

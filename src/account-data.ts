@@ -52,6 +52,7 @@ export function applicationToRow(userId: string, application: Application): Reco
     created_at: application.createdAt,
     score: application.score,
     tailored_score: application.tailoredScore,
+    ai_score: application.aiScore,
     notes: application.notes,
     headline: application.headline,
     resume_name: application.resumeName,
@@ -72,6 +73,7 @@ export function applicationFromRow(row: unknown): Application | null {
     createdAt: text(record.created_at) || new Date().toISOString(),
     score: typeof record.score === "number" ? record.score : null,
     tailoredScore: typeof record.tailored_score === "number" ? record.tailored_score : null,
+    aiScore: typeof record.ai_score === "number" ? record.ai_score : null,
     notes: text(record.notes),
     headline: text(record.headline),
     resumeName: text(record.resume_name),
@@ -84,6 +86,9 @@ export function resumePath(userId: string, applicationId: string): string {
 
 export function cloudErrorMessage(error: unknown): string {
   const record = error && typeof error === "object" ? (error as { code?: string; message?: string }) : {};
+  if (record.code === "PGRST204" || /could not find the '.*' column/i.test(record.message ?? "")) {
+    return "Saved in this browser. Add the new score column in the Supabase SQL editor so the account can store it.";
+  }
   if (record.code === "PGRST205" || /schema cache|does not exist/i.test(record.message ?? "")) {
     return "The account is connected, but the database tables are not created yet.";
   }

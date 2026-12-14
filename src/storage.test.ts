@@ -12,6 +12,7 @@ function application(patch: Partial<Application> = {}): Application {
     createdAt: "2026-12-08T00:00:00.000Z",
     score: 67,
     tailoredScore: 84,
+    aiScore: 71,
     notes: "",
     headline: "",
     resumeName: "Ada-Troy-Web.pdf",
@@ -26,6 +27,7 @@ describe("backup resumes", () => {
     expect(imported?.applications[0]?.resumeName).toBe("Ada-Troy-Web.pdf");
     expect(imported?.applications[0]?.score).toBe(67);
     expect(imported?.applications[0]?.tailoredScore).toBe(84);
+    expect(imported?.applications[0]?.aiScore).toBe(71);
     expect(imported?.resumes).toEqual([]);
   });
 
@@ -33,10 +35,11 @@ describe("backup resumes", () => {
     const withFile = exportData(emptyProfile, [application()], [{ id: "app-1", fileName: "Ada-Troy-Web.pdf", data: "YQ==" }]);
     expect(importData(withFile)?.resumes).toEqual([{ id: "app-1", fileName: "Ada-Troy-Web.pdf", data: "YQ==" }]);
 
-    const { tailoredScore: _tailoredScore, ...withoutTailoredScore } = application();
-    const older = importData({ version: 1, profile: emptyProfile, applications: [{ ...withoutTailoredScore, resumeName: undefined }] });
+    const { tailoredScore: _tailoredScore, aiScore: _aiScore, ...withoutScores } = application();
+    const older = importData({ version: 1, profile: emptyProfile, applications: [{ ...withoutScores, resumeName: undefined }] });
     expect(older?.applications[0]?.resumeName).toBe("");
     expect(older?.applications[0]?.tailoredScore).toBeNull();
+    expect(older?.applications[0]?.aiScore).toBeNull();
     expect(older?.resumes).toEqual([]);
   });
 });

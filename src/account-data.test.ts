@@ -14,6 +14,7 @@ function application(): Application {
     createdAt: "2026-12-08T00:00:00.000Z",
     score: 80,
     tailoredScore: 92,
+    aiScore: 74,
     notes: "Call",
     headline: "QA",
     resumeName: "Ada.pdf",
@@ -33,13 +34,21 @@ describe("account rows", () => {
     expect(row.user_id).toBe(userId);
     expect(applicationFromRow(row)?.company).toBe("Troy Web");
     expect(applicationFromRow(row)?.tailoredScore).toBe(92);
+    expect(applicationFromRow(row)?.aiScore).toBe(74);
     expect(applicationFromRow({ ...row, tailored_score: null })?.tailoredScore).toBeNull();
+    expect(applicationFromRow({ ...row, ai_score: null })?.aiScore).toBeNull();
     expect(applicationFromRow({ ...row, id: "app-1" })).toBeNull();
     expect(isUuid(application().id)).toBe(true);
   });
 
   it("puts each resume in that user's folder", () => {
     expect(resumePath(userId, application().id)).toBe(`${userId}/${application().id}.pdf`);
+  });
+
+  it("explains a missing score column", () => {
+    expect(cloudErrorMessage({ code: "PGRST204", message: "Could not find the 'ai_score' column of 'applications' in the schema cache" })).toBe(
+      "Saved in this browser. Add the new score column in the Supabase SQL editor so the account can store it.",
+    );
   });
 
   it("explains a missing table", () => {

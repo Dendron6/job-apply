@@ -14,6 +14,7 @@ function application(id: string, status: Application["status"], createdAt: strin
     createdAt,
     score: null,
     tailoredScore: null,
+    aiScore: null,
     notes: "",
     headline: "",
     resumeName: "",

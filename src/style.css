@@ -84,6 +84,8 @@ button { cursor: pointer; }
   align-items: center;
 }
 
+.row-actions { flex-wrap: wrap; }
+
 .top, .panel-head { justify-content: space-between; align-items: flex-start; }
 
 .panel-head { align-items: center; }
@@ -649,6 +651,22 @@ input:focus, textarea:focus, select:focus {
 
 .score-caption { margin: 0; color: var(--muted); max-width: 42rem; }
 
+.ai-review {
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.score-num.ai { font-size: 2.75rem; }
+
+.ai-notes {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}
+
 .groups { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 
 .tag {
@@ -784,7 +802,7 @@ input:focus, textarea:focus, select:focus {
 
 .pager-nav button:disabled { opacity: 0.4; }
 
-table { width: 100%; border-collapse: collapse; min-width: 860px; }
+table { width: 100%; border-collapse: collapse; min-width: 940px; }
 
 th {
   padding: 0 12px 12px;
