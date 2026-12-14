@@ -1078,10 +1078,69 @@ form { display: grid; gap: 16px; margin-top: 24px; }
   transition: background-color 200ms ease, color 200ms ease;
 }
 
-.step:has(#result:not([hidden])) .step-num {
+.step.is-done .step-num {
   background: var(--primary);
   color: var(--primary-ink);
 }
+
+.tailor-state.is-flash { animation: state-flash 1.6s ease; }
+
+@keyframes state-flash {
+  0%, 35% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--good) 30%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+.tailor-state {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--good) 35%, var(--line));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--good-soft) 70%, transparent);
+}
+
+.tailor-state[hidden] { display: none; }
+
+.tailor-check {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--good);
+  color: var(--paper);
+}
+
+.tailor-state-text { flex: 1; min-width: 0; }
+
+.tailor-state-title { margin: 0; font-weight: 600; }
+
+.tailor-state-text .note { font-size: 14px; }
+
+.tailor-state-actions { flex: none; display: flex; align-items: center; gap: 12px; }
+
+.save-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 0;
+}
+
+.save-source .note { font-size: 14px; }
+
+.source-chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.source-chip[data-source="tailored"] { background: var(--good-soft); color: var(--good); }
 
 .step-tag {
   padding: 1px 9px;
@@ -1221,7 +1280,7 @@ td .danger { color: var(--muted); border-color: var(--line); }
 
 .scoreboard {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 12px;
 }
 
@@ -1774,7 +1833,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   .spinner { animation: none; }
   .switch-thumb::after { transition: none; }
   .bookmark-focus { animation: none; }
-  .account-menu, .settings-window, .settings-backdrop, .sync-dot { animation: none !important; }
+  .account-menu, .settings-window, .settings-backdrop, .sync-dot, .tailor-state { animation: none !important; }
   *, *::before, *::after { transition: none !important; }
 }
 

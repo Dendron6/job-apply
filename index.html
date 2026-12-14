@@ -289,7 +289,7 @@
               <label>Description <textarea id="jd" rows="12" placeholder="Paste the full job description, or send it here with the bookmarklet"></textarea></label>
             </div>
 
-            <div class="step">
+            <div id="step-check" class="step">
               <p class="step-title"><span class="step-num">2</span>Check the match</p>
               <p class="note">Skill match is instant. AI review asks Gemini for a slower second opinion.</p>
               <div class="row-actions">
@@ -307,15 +307,28 @@
               </div>
             </div>
 
-            <div class="step">
+            <div id="step-tailor" class="step">
               <p class="step-title"><span class="step-num">3</span>Tailor the resume <span class="step-tag">Optional</span></p>
               <p class="note">Gemini rewrites the summary and experience for this job, using only what the profile already says.</p>
+              <div id="tailor-state" class="tailor-state" hidden>
+                <span class="tailor-check" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </span>
+                <div class="tailor-state-text">
+                  <p class="tailor-state-title">Tailored resume ready</p>
+                  <p id="tailor-state-note" class="note"></p>
+                </div>
+                <div class="tailor-state-actions">
+                  <button type="button" id="view-tailor" class="ghost small">View</button>
+                  <button type="button" id="discard-tailor" class="text-button">Discard</button>
+                </div>
+              </div>
               <div class="row-actions">
                 <button type="button" id="tailor" class="ghost">Tailor resume</button>
               </div>
             </div>
 
-            <div class="step">
+            <div id="step-save" class="step">
               <p class="step-title"><span class="step-num">4</span>Save</p>
               <div class="save-box">
                 <label>Status
@@ -331,7 +344,7 @@
                 <label class="grow">Note <input id="notes" placeholder="Recruiter name, referral, salary" /></label>
                 <button type="button" id="save-app" class="primary">Add to list</button>
               </div>
-              <p id="resume-note" class="note">Add to list saves a PDF of the profile. After Tailor resume, it saves that draft instead.</p>
+              <p class="save-source"><span id="save-source" class="source-chip" data-source="profile">Profile resume</span><span id="resume-note" class="note">Add to list saves this resume as a PDF with the application.</span></p>
             </div>
           </form>
         </section>

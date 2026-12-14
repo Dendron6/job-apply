@@ -81,6 +81,8 @@ let analyzeGeneration = 0;
 const ACTION_HOLD_MS = 1500;
 let tailorGeneration = 0;
 let tailoredDraft: TailorDraft | null = null;
+let tailorAccepted = false;
+let keptDraft: TailorDraft | null = null;
 let reviewGeneration = 0;
 let aiReview: AtsReview | null = null;
 let aiReviewOfTailored = false;
@@ -123,7 +125,7 @@ function wireEvents(): void {
   byId<HTMLFormElement>("profile-form").addEventListener("input", (event) => {
     if ((event.target as HTMLElement).id === "skill-input") return;
     persistProfile();
-    clearTailor();
+    dropTailorAfterEdit("profile");
     renderProfileSummary();
   });
   byId("edit-profile").addEventListener("click", () => {
@@ -147,7 +149,7 @@ function wireEvents(): void {
     input.value = "";
     if (file) void loadProfileFromPdf(file);
   });
-  byId<HTMLTextAreaElement>("jd").addEventListener("input", clearTailor);
+  byId<HTMLTextAreaElement>("jd").addEventListener("input", () => dropTailorAfterEdit("job description"));
   byId<HTMLFormElement>("job-form").addEventListener("input", (event) => {
     const id = (event.target as HTMLElement).id;
     if (id === "company" || id === "role" || id === "url") discardAiReview();
@@ -166,8 +168,15 @@ function wireEvents(): void {
   byId("ai-review-button").addEventListener("click", () => {
     void reviewCurrentJob();
   });
-  byId("reject-tailor").addEventListener("click", clearTailor);
+  byId("reject-tailor").addEventListener("click", rejectTailor);
   byId("accept-tailor").addEventListener("click", acceptTailor);
+  byId("view-tailor").addEventListener("click", () => {
+    if (tailoredDraft) openTailorReview(readProfile(), byId<HTMLTextAreaElement>("jd").value);
+  });
+  byId("discard-tailor").addEventListener("click", () => {
+    clearTailor();
+    toast("Tailored resume discarded. Step 4 saves the profile resume.");
+  });
   byId("copy-headline").addEventListener("click", () => copyText(currentHeadline()));
   byId("copy-resume").addEventListener("click", () => copyText(currentResume()));
   byId("copy-letter").addEventListener("click", () => copyText(currentLetter()));
@@ -530,6 +539,7 @@ async function runAnalysis(): Promise<void> {
     commitSkillInput(true);
     const analysis = analyze(readProfile(), byId<HTMLTextAreaElement>("jd").value);
     byId("result").hidden = true;
+    byId("step-check").classList.remove("is-done");
     showAction("Analyzing", "Comparing the resume with this job.");
     await wait(ACTION_HOLD_MS);
     if (generation !== analyzeGeneration) return;
@@ -571,7 +581,10 @@ async function tailorCurrentJob(): Promise<void> {
       loadThinkingLevel(),
     );
     if (generation !== tailorGeneration) return;
+    keptDraft = tailorAccepted ? tailoredDraft : null;
     tailoredDraft = draft;
+    tailorAccepted = false;
+    renderTailorState();
     openTailorReview(profile, description);
   } catch (error) {
     if (generation !== tailorGeneration) return;
@@ -579,7 +592,7 @@ async function tailorCurrentJob(): Promise<void> {
   } finally {
     tailoring = false;
     button.disabled = false;
-    button.textContent = "Tailor resume";
+    renderTailorState();
     if (action === "tailor") {
       action = null;
       hideAction();
@@ -608,10 +621,63 @@ function wait(ms: number): Promise<void> {
 
 function clearTailor(): void {
   tailorGeneration += 1;
-  discardAiReview();
+  const hadDraft = tailoredDraft !== null;
   tailoredDraft = null;
+  tailorAccepted = false;
+  keptDraft = null;
   closeTailorReview();
-  setResumeNote("Add to list saves a PDF of the profile. After Tailor resume, it saves that draft instead.");
+  const hadReview = aiReview !== null;
+  discardAiReview();
+  if (hadDraft && !hadReview && lastAnalysis && !byId("result").hidden) renderAnalysis(lastAnalysis);
+  renderTailorState();
+}
+
+function renderTailorState(): void {
+  const accepted = tailorAccepted && tailoredDraft !== null;
+  byId("tailor-state").hidden = !accepted;
+  byId("step-tailor").classList.toggle("is-done", accepted);
+  if (!tailoring) byId("tailor").textContent = accepted ? "Tailor again" : "Tailor resume";
+  const source = byId("save-source");
+  source.dataset.source = accepted ? "tailored" : "profile";
+  source.textContent = accepted ? "Tailored resume" : "Profile resume";
+  setResumeNote(
+    accepted
+      ? "Add to list saves the tailored version as the PDF. The profile stays unchanged."
+      : "Add to list saves this resume as a PDF with the application.",
+  );
+  if (!accepted || !tailoredDraft) return;
+  const description = byId<HTMLTextAreaElement>("jd").value;
+  const before = analyze(readProfile(), description).score;
+  const after = analyze(tailoredDraft.profile, description).score;
+  const extra = tailoredDraft.profile.skills.filter(
+    (skill) => !readProfile().skills.some((current) => current.toLowerCase() === skill.toLowerCase()),
+  );
+  const scores = before === null || after === null ? "Skill match could not be scored." : `Skill match ${before}% → ${after}%.`;
+  const added = extra.length > 0 ? ` ${formatAdded(extra)} is in this PDF only.` : "";
+  byId("tailor-state-note").textContent = `${scores}${added} Step 4 saves this version.`;
+}
+
+function dropTailorAfterEdit(what: string): void {
+  const had = tailorAccepted;
+  clearTailor();
+  if (had) toast(`The ${what} changed, so the tailored resume was cleared. Tailor again when ready.`);
+}
+
+function rejectTailor(): void {
+  if (!keptDraft) {
+    clearTailor();
+    return;
+  }
+  tailoredDraft = keptDraft;
+  tailorAccepted = true;
+  keptDraft = null;
+  closeTailorReview();
+  renderTailorState();
+  toast("New draft rejected. The earlier tailored resume stays.");
+}
+
+function resumeProfile(): Profile {
+  return tailorAccepted && tailoredDraft ? tailoredDraft.profile : readProfile();
 }
 
 function discardAiReview(): void {
@@ -627,28 +693,22 @@ function acceptTailor(): void {
   if (!draft) return;
   const approved = approveAddedSkills(draft, approvedAddedSkills());
   if (approved.addedSkills.length > 0) return;
-  const included = approved.profile.skills.filter(
-    (skill) => !draft.profile.skills.some((current) => current.toLowerCase() === skill.toLowerCase()),
-  );
   tailoredDraft = approved;
-  discardAiReview();
-  const description = byId<HTMLTextAreaElement>("jd").value;
-  const score = analyze(approved.profile, description).score;
+  tailorAccepted = true;
+  aiReview = null;
+  aiReviewOfTailored = false;
+  reviewGeneration += 1;
   closeTailorReview();
-  const saved = "The profile stays unchanged.";
-  if (included.length > 0) {
-    setResumeNote(
-      score === null
-        ? `Accepted. ${formatAdded(included)} is in this PDF only. ${saved}`
-        : `Accepted. Tailored match is ${score}%. ${formatAdded(included)} is in this PDF only. ${saved}`,
-    );
-    return;
-  }
-  setResumeNote(
-    score === null
-      ? "Accepted. Add to list saves this tailored resume as the PDF. The profile form stays unchanged."
-      : `Accepted. Tailored match is ${score}%. Add to list saves this version.`,
-  );
+  const analysis = analyze(readProfile(), byId<HTMLTextAreaElement>("jd").value);
+  lastAnalysis = analysis;
+  renderAnalysis(analysis);
+  renderTailorState();
+  byId("step-tailor").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+  const state = byId("tailor-state");
+  state.classList.remove("is-flash");
+  void state.offsetWidth;
+  state.classList.add("is-flash");
+  toast("Tailored resume accepted");
 }
 
 function openTailorReview(original: Profile, description: string): void {
@@ -911,6 +971,10 @@ function renderAnalysis(analysis: Analysis): void {
         : "Required skills found in the profile. “A or B” counts if the profile has one.",
     ),
   );
+  if (tailorAccepted && tailoredDraft) {
+    const tailored = analyze(tailoredDraft.profile, byId<HTMLTextAreaElement>("jd").value);
+    board.append(scoreTile("Tailored", tailored.score, "Skill match of the tailored resume. Step 4 saves this version."));
+  }
   if (aiReview) {
     board.append(
       scoreTile(
@@ -957,8 +1021,9 @@ function renderAnalysis(analysis: Analysis): void {
 
   const headline = document.createElement("p");
   headline.className = "headline-note";
-  headline.textContent = tailoredHeadline(readProfile(), analysis);
+  headline.textContent = tailoredHeadline(resumeProfile(), analysis);
   body.append(headline);
+  byId("step-check").classList.add("is-done");
 }
 
 function scoreTile(label: string, score: number | null, caption: string): HTMLDivElement {
@@ -995,8 +1060,8 @@ async function reviewCurrentJob(): Promise<void> {
     toast(`Include ${formatAdded(tailoredDraft.addedSkills)} in this PDF from the review, or reject the draft.`);
     return;
   }
-  const ofTailored = tailoredDraft !== null;
-  const profile = tailoredDraft?.profile ?? readProfile();
+  const ofTailored = tailorAccepted && tailoredDraft !== null;
+  const profile = resumeProfile();
   if (!profileHasContent(profile)) {
     toast("Fill in the profile first");
     return;
@@ -1128,10 +1193,11 @@ async function saveApplication(): Promise<void> {
   const started = performance.now();
   let message = "";
   try {
-    const resumeProfile = tailoredDraft?.profile ?? profile;
+    const usedTailor = tailorAccepted && tailoredDraft !== null;
+    const pdfProfile = resumeProfile();
     const description = byId<HTMLTextAreaElement>("jd").value;
     const analysis = analyze(profile, description);
-    const tailoredAnalysis = tailoredDraft ? analyze(resumeProfile, description) : null;
+    const tailoredAnalysis = usedTailor ? analyze(pdfProfile, description) : null;
     const application: Application = {
       id: createId(),
       company,
@@ -1143,14 +1209,13 @@ async function saveApplication(): Promise<void> {
       tailoredScore: tailoredAnalysis?.score ?? null,
       aiScore: aiReview?.score ?? null,
       notes: value("notes").trim(),
-      headline: tailoredHeadline(profile, analysis),
+      headline: tailoredHeadline(pdfProfile, analysis),
       resumeName: "",
     };
-    const usedTailor = tailoredDraft !== null;
-    if (profileHasContent(resumeProfile)) {
+    if (profileHasContent(pdfProfile)) {
       try {
-        const bytes = await resumePdf(resumeProfile);
-        application.resumeName = resumeFileName(resumeProfile, company, role);
+        const bytes = await resumePdf(pdfProfile);
+        application.resumeName = resumeFileName(pdfProfile, company, role);
         await putResume(application.id, application.resumeName, bytes);
         if (accountUserId) await saveCloudResume(accountUserId, application.id, bytes);
       } catch {
@@ -1162,7 +1227,7 @@ async function saveApplication(): Promise<void> {
     persistApplications();
     pageIndex = 0;
     renderApplications();
-    if (application.resumeName || !profileHasContent(resumeProfile)) {
+    if (application.resumeName || !profileHasContent(pdfProfile)) {
       clearTailor();
       message = !application.resumeName
         ? "Application added. Fill in the profile to save a resume PDF."
@@ -1658,7 +1723,7 @@ function renderSkills(): void {
       skills = skills.filter((item) => item !== skill);
       renderSkills();
       persistProfile();
-      clearTailor();
+      dropTailorAfterEdit("profile");
     });
     box.append(chip);
   }
@@ -1689,7 +1754,7 @@ function addSkills(values: string[]): void {
   if (!changed) return;
   renderSkills();
   persistProfile();
-  clearTailor();
+  dropTailorAfterEdit("profile");
 }
 
 function fillSkillList(): void {
@@ -1703,17 +1768,17 @@ function fillSkillList(): void {
 
 function currentHeadline(): string {
   if (!lastAnalysis) return "";
-  return tailoredHeadline(readProfile(), lastAnalysis);
+  return tailoredHeadline(resumeProfile(), lastAnalysis);
 }
 
 function currentResume(): string {
   if (!lastAnalysis) return "";
-  return resumeText(readProfile(), lastAnalysis);
+  return resumeText(resumeProfile(), lastAnalysis);
 }
 
 function currentLetter(): string {
   if (!lastAnalysis) return "";
-  return coverLetter(readProfile(), lastAnalysis, value("company"), value("role"));
+  return coverLetter(resumeProfile(), lastAnalysis, value("company"), value("role"));
 }
 
 async function copyText(text: string): Promise<void> {
