@@ -1728,22 +1728,27 @@ function setGateMode(mode: "sign-in" | "sign-up" | "forgot" | "reset"): void {
   byId("forgot-password").hidden = mode !== "sign-in";
   byId("sign-up").hidden = mode === "reset";
   byId("gate-links").hidden = mode === "reset";
+  const title = byId("gate-title");
   const lede = byId("gate-lede");
   const submit = byId("sign-in");
   const back = byId("sign-up");
   if (mode === "sign-up") {
-    lede.textContent = "Create an account to keep your resume and applications.";
+    title.textContent = "Create account";
+    lede.textContent = "Keep your resume and applications in one place.";
     submit.textContent = "Create account";
     back.textContent = "Sign in";
   } else if (mode === "forgot") {
+    title.textContent = "Reset password";
     lede.textContent = "Enter your email. We'll send a link to choose a new password.";
     submit.textContent = "Send reset link";
     back.textContent = "Sign in";
   } else if (mode === "reset") {
+    title.textContent = "New password";
     lede.textContent = "Choose a new password. You'll be signed in after saving it.";
     submit.textContent = "Save password";
   } else {
-    lede.textContent = "Sign in to open your resume and applications.";
+    title.textContent = "Sign in";
+    lede.textContent = "Open your resume and applications.";
     submit.textContent = "Sign in";
     back.textContent = "Create account";
   }
@@ -1997,6 +2002,13 @@ async function presentEntry(work: () => Promise<void>, title = "Signing in", not
   }
 }
 
+function clearOf(hex: string): string {
+  const match = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!match) return "transparent";
+  const value = parseInt(match[1], 16);
+  return `rgba(${value >> 16}, ${(value >> 8) & 255}, ${value & 255}, 0)`;
+}
+
 function startGateField(): void {
   const canvas = byId<HTMLCanvasElement>("gate-field");
   const context = canvas.getContext("2d");
@@ -2025,7 +2037,7 @@ function startGateField(): void {
     const styles = getComputedStyle(document.documentElement);
     const bg = styles.getPropertyValue("--bg").trim();
     const glow = styles.getPropertyValue("--glow").trim();
-    const primary = styles.getPropertyValue("--primary").trim();
+    const warm = styles.getPropertyValue("--glow-warm").trim();
     context.clearRect(0, 0, width, height);
     context.fillStyle = bg;
     context.fillRect(0, 0, width, height);
@@ -2042,9 +2054,10 @@ function startGateField(): void {
       const y = (mote.y + Math.cos(seconds * 0.28 + mote.phase) * sway) * height;
       const radius = mote.r * Math.min(width, height);
       const gradient = context.createRadialGradient(x, y, 0, x, y, radius);
-      gradient.addColorStop(0, mote.warm ? primary : glow);
-      gradient.addColorStop(1, "transparent");
-      context.globalAlpha = mote.warm ? 0.75 : 0.42;
+      const color = mote.warm ? warm : glow;
+      gradient.addColorStop(0, color);
+      gradient.addColorStop(1, clearOf(color));
+      context.globalAlpha = mote.warm ? 0.5 : 0.6;
       context.fillStyle = gradient;
       context.beginPath();
       context.arc(x, y, radius, 0, Math.PI * 2);
