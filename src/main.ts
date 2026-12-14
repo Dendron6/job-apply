@@ -1183,8 +1183,8 @@ function applicationRow(application: Application): HTMLTableRowElement {
   role.className = "role-cell";
   row.append(role);
   row.append(scoreCell(application.score));
-  row.append(scoreCell(application.tailoredScore));
   row.append(scoreCell(application.aiScore));
+  row.append(scoreCell(application.tailoredScore));
 
   const statusCell = document.createElement("td");
   const select = document.createElement("select");
