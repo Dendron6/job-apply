@@ -196,7 +196,7 @@ describe("bookmarkletHref", () => {
     expect(code).toContain("https://dendron6.github.io/job-apply/");
     expect(code).toContain("currentJobId");
     expect(code).toContain("Open one job on the right, then try again.");
-    expect(code).toContain("location.assign");
+    expect(code).toContain('window.open(dest,"_blank")');
     expect(code).toContain("Open this job in Easy Apply");
     expect(() => new Function(`"use strict";${code}`)).not.toThrow();
     const setup = code.slice("(()=>{".length, code.indexOf("try{"));
@@ -227,7 +227,7 @@ describe("bookmarkletHref", () => {
         ],
       });
       (doc.body as unknown as { appendChild: (node: unknown) => void }).appendChild = () => {};
-      const open = new Function("document", "location", `return ${script.replace("location.assign(dest)", "return dest")}`) as (document: unknown, location: { href: string }) => string;
+      const open = new Function("document", "location", `return ${script.replace('window.open(dest,"_blank")', "return dest")}`) as (document: unknown, location: { href: string }) => string;
       const dest = open({
         ...doc,
         createElement: () => ({ style: {}, textContent: "", appendChild() {} }),
