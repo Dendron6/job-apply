@@ -440,7 +440,7 @@ function encodeJob(value: string): string {
 
 export function bookmarkletHref(pageUrl: string): string {
   const target = JSON.stringify(pageUrl.split("#")[0]);
-  const code = `(()=>{const findSalary=${findSalary.toString()};const salaryFromPosting=${salaryFromPosting.toString()};const postedSalary=${postedSalary.toString()};const collect=${collectJob.toString()};const encodeJob=${encodeJob.toString()};try{const payload=collect(document,location.href);if(!payload.text){alert("Open one job on the right, then try again.");return;}const dest=${target}+"#"+encodeJob(JSON.stringify(payload));let opened=false;try{opened=!!window.open(dest,"_blank");}catch{opened=false;}if(!opened)location.href=dest;}catch(error){alert("Easy Apply could not read this page.\\n"+(error&&error.message?error.message:error));}})();`;
+  const code = `(()=>{const findSalary=${findSalary.toString()};const salaryFromPosting=${salaryFromPosting.toString()};const postedSalary=${postedSalary.toString()};const collect=${collectJob.toString()};const encodeJob=${encodeJob.toString()};try{const payload=collect(document,location.href);if(!payload.text){alert("Open one job on the right, then try again.");return;}location.href=${target}+"#"+encodeJob(JSON.stringify(payload));}catch(error){alert("Easy Apply could not read this page.\\n"+(error&&error.message?error.message:error));}})();`;
   return `javascript:${encodeURIComponent(code)}`;
 }
 

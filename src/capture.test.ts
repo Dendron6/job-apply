@@ -192,7 +192,7 @@ describe("bookmarkletHref", () => {
     expect(code).toContain("https://dendron6.github.io/job-apply/");
     expect(code).toContain("currentJobId");
     expect(code).toContain("Open one job on the right, then try again.");
-    expect(code).toContain("window.open");
+    expect(code).toContain("location.href=");
     expect(() => new Function(`"use strict";${code}`)).not.toThrow();
     const setup = code.slice("(()=>{".length, code.indexOf("try{"));
     const read = new Function(`${setup} return findSalary("$128K/yr - $166K/yr") + "|" + findSalary("60000 - 70000 USD") + "|" + encodeJob(String.fromCharCode(65, 55296, 66));`) as () => string;
