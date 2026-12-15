@@ -1055,72 +1055,21 @@ h2 {
 
 .stat-note { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
 
-.stat-legend {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 16px;
-  color: var(--muted);
-  font-size: 14px;
+.chart-box {
+  position: relative;
+  height: 240px;
+  margin-top: 8px;
 }
 
-.swatch {
-  width: 12px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--muted);
-}
+.chart-box-short { height: 180px; }
 
-.swatch.tailored { background: var(--link); margin-left: 8px; }
-
-.bars { display: grid; gap: 10px; }
-
-.bar-row, .score-row {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-}
-
-.bar-label, .bar-count { font-size: 14px; }
-
-.bar-label { color: var(--muted); }
-
-.bar-count {
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.bar-track, .split-track {
-  display: block;
-  overflow: hidden;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--soft);
-}
-
-.score-tracks { display: grid; gap: 6px; }
-
-.bar-fill, .split-moved {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--primary);
-}
-
-.bar-fill.original { background: var(--muted); }
-
-.bar-fill.tailored, .split-moved { background: var(--link); }
-
-.split-track { margin-top: 16px; }
+.chart-box canvas { display: block; }
 
 #stats[hidden],
 #stats-body[hidden],
 #stats-empty[hidden],
-#stats-scores[hidden],
 #stats-scores-empty[hidden],
-.split-track[hidden] { display: none; }
+.chart-box[hidden] { display: none; }
 
 form { display: grid; gap: 16px; margin-top: 24px; }
 

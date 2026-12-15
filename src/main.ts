@@ -43,7 +43,8 @@ import { scoreColor } from "./score-color";
 import { loadStopWords, matchStopWords, saveStopWords } from "./stop-words";
 import { profileFromResumeText, profileHasContent } from "./resume-profile";
 import { applicationPage, listOrder, orderedApplications, pageChoice, statusFilter, type ListOrder, type PageChoice, type StatusFilter } from "./list-page";
-import { responseSplit, scoreAverages, statusCounts, tailorLift, weeklyCounts } from "./stats";
+import { clearStatsCharts, renderStatsCharts, resizeStatsCharts } from "./charts";
+import { formatSalaryAmount, responseSplit, salaryChart, scoreAverages, statusCounts, tailorBands, tailorLift, weeklyCounts } from "./stats";
 import { exportData, importData, loadApplications, loadProfile, saveApplications, saveProfile } from "./storage";
 import "./style.css";
 import { paintFavicon } from "./favicon";
@@ -483,6 +484,7 @@ function storeStatsVisible(visible: boolean): void {
 
 function applyStatsVisible(visible: boolean): void {
   byId("stats").hidden = !visible;
+  if (visible) resizeStatsCharts();
 }
 
 function applyThinkingChoice(level: ThinkingLevel): void {
@@ -1448,10 +1450,10 @@ function renderStats(): void {
   const empty = applications.length === 0;
   byId("stats-empty").hidden = !empty;
   byId("stats-body").hidden = empty;
-  if (empty) return;
-
-  fillCountBars(byId("stats-status"), statusCounts(applications));
-  fillCountBars(byId("stats-weeks"), weeklyCounts(applications));
+  if (empty) {
+    clearStatsCharts();
+    return;
+  }
 
   const response = responseSplit(applications);
   const responseRate = response.sent === 0 ? null : Math.round((response.moved / response.sent) * 100);
@@ -1459,85 +1461,37 @@ function renderStats(): void {
   byId("stats-response-note").textContent = response.sent === 0
     ? "Drafts are not counted."
     : `${response.moved} of ${response.sent} moved past Applied`;
-  fillSplit(byId("stats-response-bar"), response.sent === 0 ? null : responseRate);
 
   const tailor = tailorLift(applications);
   byId("stats-tailor-value").textContent = tailor.lift === null ? "—" : formatLift(tailor.lift);
   byId("stats-tailor-note").textContent = tailor.compared === 0
     ? "No tailored scores yet."
     : `${tailor.higher} of ${tailor.compared} scored higher`;
-  fillSplit(byId("stats-tailor-bar"), tailor.compared === 0 ? null : Math.round((tailor.higher / tailor.compared) * 100));
 
   const scores = scoreAverages(applications);
   byId("stats-scores-empty").hidden = scores.length > 0;
-  byId("stats-scores").hidden = scores.length === 0;
-  fillScoreBars(byId("stats-scores"), scores);
+
+  const salary = salaryChart(applications);
+  byId("stats-salary-value").textContent = salary.median === null ? "—" : formatSalaryAmount(salary.median, salary.currency);
+  byId("stats-salary-note").textContent = salaryNote(salary);
+
+  renderStatsCharts({
+    statuses: statusCounts(applications),
+    weeks: weeklyCounts(applications),
+    responses: statusCounts(applications.filter((item) => item.status !== "draft")),
+    tailor: tailorBands(applications),
+    scores,
+    salary,
+  });
 }
 
-function fillCountBars(container: HTMLElement, rows: { label: string; count: number }[]): void {
-  const max = Math.max(1, ...rows.map((row) => row.count));
-  container.replaceChildren();
-  for (const row of rows) {
-    const line = document.createElement("div");
-    line.className = "bar-row";
-    const label = document.createElement("span");
-    label.className = "bar-label";
-    label.textContent = row.label;
-    const track = document.createElement("span");
-    track.className = "bar-track";
-    const fill = document.createElement("span");
-    fill.className = "bar-fill";
-    fill.style.width = `${Math.round((row.count / max) * 100)}%`;
-    track.append(fill);
-    const count = document.createElement("span");
-    count.className = "bar-count";
-    count.textContent = String(row.count);
-    line.append(label, track, count);
-    container.append(line);
-  }
-}
-
-function fillScoreBars(container: HTMLElement, rows: { label: string; original: number | null; tailored: number | null }[]): void {
-  container.replaceChildren();
-  for (const row of rows) {
-    const line = document.createElement("div");
-    line.className = "score-row";
-    const label = document.createElement("span");
-    label.className = "bar-label";
-    label.textContent = row.label;
-    const tracks = document.createElement("div");
-    tracks.className = "score-tracks";
-    tracks.append(scoreTrack(row.original, "original"), scoreTrack(row.tailored, "tailored"));
-    const count = document.createElement("span");
-    count.className = "bar-count";
-    count.textContent = `${scoreText(row.original)} / ${scoreText(row.tailored)}`;
-    line.append(label, tracks, count);
-    container.append(line);
-  }
-}
-
-function scoreTrack(value: number | null, kind: "original" | "tailored"): HTMLSpanElement {
-  const track = document.createElement("span");
-  track.className = "bar-track";
-  const fill = document.createElement("span");
-  fill.className = `bar-fill ${kind}`;
-  fill.style.width = value === null ? "0%" : `${Math.min(100, Math.max(0, Math.round(value)))}%`;
-  track.append(fill);
-  return track;
-}
-
-function fillSplit(track: HTMLElement, percent: number | null): void {
-  track.hidden = percent === null;
-  track.replaceChildren();
-  if (percent === null) return;
-  const fill = document.createElement("span");
-  fill.className = "split-moved";
-  fill.style.width = `${Math.min(100, Math.max(0, percent))}%`;
-  track.append(fill);
-}
-
-function scoreText(value: number | null): string {
-  return value === null ? "—" : `${value}%`;
+function salaryNote(salary: ReturnType<typeof salaryChart>): string {
+  if (salary.parsed === 0) return "No salary ranges yet.";
+  const range = salary.parsed === 1 ? "range" : "ranges";
+  const hourly = salary.hourly === 0 ? "" : ` Hourly pay is estimated at 2,080 hours a year.`;
+  const skipped = salary.skipped === 0 ? "" : ` ${salary.skipped} in another currency ${salary.skipped === 1 ? "is" : "are"} not shown.`;
+  const more = salary.parsed > salary.bars.length ? ` Showing the ${salary.bars.length} most recent.` : "";
+  return `Median of ${salary.parsed} ${range}.${hourly}${skipped}${more}`;
 }
 
 function formatLift(lift: number): string {
@@ -2120,6 +2074,7 @@ function wireSecretToggles(): void {
 function showWorkspace(signedIn: boolean): void {
   byId("gate").hidden = signedIn;
   byId("workspace").hidden = !signedIn;
+  if (signedIn) resizeStatsCharts();
   if (!signedIn) closeSettings();
   setThemeChoiceEnabled(signedIn);
 }

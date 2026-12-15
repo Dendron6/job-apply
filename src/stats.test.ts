@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { responseSplit, scoreAverages, statusCounts, tailorLift, weeklyCounts } from "./stats";
+import { responseSplit, salaryChart, scoreAverages, statusCounts, tailorBands, tailorLift, weeklyCounts } from "./stats";
 import type { Application, Status } from "./types";
 
 function application(status: Status, createdAt: string, score: number | null = null, tailoredScore: number | null = null): Application {
@@ -61,5 +61,38 @@ describe("application statistics", () => {
       { id: "rejected", label: "Rejected", original: 50, tailored: null },
     ]);
     expect(tailorLift(items)).toEqual({ compared: 2, higher: 1, lift: 5 });
+    expect(tailorBands(items)).toEqual({ higher: 1, same: 1, lower: 0 });
+    expect(tailorBands([application("applied", "2026-12-01")])).toBeNull();
+  });
+
+  it("charts salary ranges and estimates hourly pay for a year", () => {
+    const chart = salaryChart([
+      { company: "Troy", role: "QA", salary: "$60,000 – $70,000/yr", createdAt: "2026-12-01" },
+      { company: "North", role: "QA", salary: "$135K/yr – $200K/yr", createdAt: "2026-12-02" },
+      { company: "Hourly", role: "QA", salary: "$90/hr – $120/hr", createdAt: "2026-12-03" },
+      { company: "London", role: "QA", salary: "£60,000 – £80,000", createdAt: "2026-12-04" },
+      { company: "Skip", role: "QA", salary: "5-7 years", createdAt: "2026-12-05" },
+    ]);
+    expect(chart.currency).toBe("USD");
+    expect(chart.parsed).toBe(3);
+    expect(chart.skipped).toBe(1);
+    expect(chart.hourly).toBe(1);
+    expect(chart.median).toBe(167_500);
+    expect(chart.bars.map((bar) => bar.label)).toEqual(["Hourly · QA", "North · QA", "Troy · QA"]);
+    expect(chart.bars[0]).toMatchObject({ min: 90 * 2080, max: 120 * 2080 });
+    expect(chart.bars[2]).toMatchObject({ min: 60_000, max: 70_000, text: "$60,000 – $70,000" });
+  });
+
+  it("keeps the twelve most recent salary ranges", () => {
+    const items = Array.from({ length: 13 }, (_, index) => ({
+      company: `C${index}`,
+      role: "",
+      salary: "$60,000 – $70,000/yr",
+      createdAt: `2026-01-${String(index + 1).padStart(2, "0")}`,
+    }));
+    const chart = salaryChart(items);
+    expect(chart.parsed).toBe(13);
+    expect(chart.bars).toHaveLength(12);
+    expect(chart.bars.some((bar) => bar.label === "C0")).toBe(false);
   });
 });

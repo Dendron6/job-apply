@@ -551,29 +551,34 @@
         <div id="stats-body" class="stats-grid" hidden>
           <article class="stat-card">
             <h3>Status</h3>
-            <div id="stats-status" class="bars"></div>
+            <div class="chart-box"><canvas id="chart-status" aria-label="Applications by status"></canvas></div>
           </article>
           <article class="stat-card">
             <h3>By week</h3>
-            <div id="stats-weeks" class="bars"></div>
+            <div class="chart-box"><canvas id="chart-weeks" aria-label="Applications by week"></canvas></div>
           </article>
           <article class="stat-card">
             <h3>Responses</h3>
             <p id="stats-response-value" class="stat-value"></p>
             <p id="stats-response-note" class="stat-note"></p>
-            <div id="stats-response-bar" class="split-track" hidden></div>
+            <div class="chart-box chart-box-short"><canvas id="chart-response" aria-label="Responses by status"></canvas></div>
           </article>
           <article class="stat-card">
             <h3>Tailor</h3>
             <p id="stats-tailor-value" class="stat-value"></p>
             <p id="stats-tailor-note" class="stat-note"></p>
-            <div id="stats-tailor-bar" class="split-track" hidden></div>
+            <div class="chart-box chart-box-short"><canvas id="chart-tailor" aria-label="Tailored scores compared with the original"></canvas></div>
           </article>
           <article class="stat-card stat-card-wide">
             <h3>Score by status</h3>
-            <p class="stat-legend"><span class="swatch"></span>Original<span class="swatch tailored"></span>Tailored</p>
-            <div id="stats-scores" class="bars"></div>
+            <div class="chart-box"><canvas id="chart-scores" aria-label="Average original and tailored scores by status"></canvas></div>
             <p id="stats-scores-empty" class="stat-note" hidden>No scores yet.</p>
+          </article>
+          <article class="stat-card stat-card-wide">
+            <h3>Salary</h3>
+            <p id="stats-salary-value" class="stat-value"></p>
+            <p id="stats-salary-note" class="stat-note"></p>
+            <div class="chart-box" id="chart-salary-box"><canvas id="chart-salary" aria-label="Salary ranges"></canvas></div>
           </article>
         </div>
       </section>
