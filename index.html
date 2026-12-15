@@ -141,6 +141,14 @@
                   <span class="switch-thumb" aria-hidden="true"></span>
                 </span>
               </label>
+              <div class="settings-stack">
+                <div>
+                  <p class="settings-name">Red flags</p>
+                  <p class="note">Skills or phrases that pause Analyze job. You can continue, or reject the job without a resume.</p>
+                </div>
+                <div id="stop-word-chips" class="chips"></div>
+                <input id="stop-word-input" placeholder="Java, clearance — Enter or comma" aria-label="Red flag" />
+              </div>
             </section>
 
             <section id="section-ai" class="settings-section" role="tabpanel" aria-labelledby="tab-ai" data-settings-section="ai" hidden>
@@ -241,6 +249,7 @@
                   <div>
                     <h4>Check the match</h4>
                     <p>Skill match runs in the browser right away. It counts required skills from the description that already appear in the profile. “A or B” counts when the profile has one of them. Years in the description are shown beside the score. The percent counts skills only.</p>
+                    <p>Red flags from Settings pause this step when the description mentions them. Continue runs the match. Reject saves the job as Rejected and skips the resume.</p>
                     <p>AI review is optional. It sends the resume text and the job to Gemini and returns a second score. It needs the API key from the AI tab. The model is chosen there too.</p>
                   </div>
                 </li>
@@ -564,6 +573,18 @@
       </div>
     </div>
     <div id="toast" role="status"></div>
+    <div id="flag-layer" class="review-layer" hidden>
+      <div class="review-backdrop"></div>
+      <div class="flag-window" role="dialog" aria-modal="true" aria-labelledby="flag-title">
+        <h2 id="flag-title">Red flags</h2>
+        <p class="review-legend">This job mentions words you marked. Continue only if you still want it.</p>
+        <ul id="flag-list" class="flag-list"></ul>
+        <div class="review-actions">
+          <button type="button" id="flag-reject" class="danger">Reject</button>
+          <button type="button" id="flag-continue" class="primary">Continue</button>
+        </div>
+      </div>
+    </div>
     <div id="tailor-review" class="review-layer" hidden>
       <div class="review-backdrop"></div>
       <div class="review-window" role="dialog" aria-modal="true" aria-labelledby="review-title">

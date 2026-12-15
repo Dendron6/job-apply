@@ -685,6 +685,8 @@ html.is-settings { overflow: hidden; }
 
 .settings-stack .note { font-size: 13px; }
 
+.settings-stack:last-child { border-bottom: 0; }
+
 .key-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 .key-status {
@@ -1734,6 +1736,39 @@ html.is-tailoring, html.is-reviewing { overflow: hidden; }
 }
 
 .review-layer[hidden] { display: none; }
+
+.flag-window {
+  position: relative;
+  z-index: 1;
+  width: min(440px, 100%);
+  display: grid;
+  gap: 16px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--gate-shadow);
+  padding: 28px;
+}
+
+.flag-window h2 { margin: 0; font-size: 1.5rem; }
+
+.flag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flag-list li {
+  border: 1px solid var(--clay-line);
+  border-radius: 999px;
+  background: var(--clay-soft);
+  padding: 5px 12px;
+  color: var(--clay);
+  font-weight: 600;
+}
 
 .review-backdrop {
   position: absolute;

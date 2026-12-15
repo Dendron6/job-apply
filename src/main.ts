@@ -40,6 +40,7 @@ import { allResumes, clearResumes, decodeBytes, deleteResume, encodeBytes, getRe
 import { resumeFileName, resumePdf } from "./resume-pdf";
 import { addedParts, skillPieces, type DiffPart } from "./resume-diff";
 import { scoreColor } from "./score-color";
+import { loadStopWords, matchStopWords, saveStopWords } from "./stop-words";
 import { profileFromResumeText, profileHasContent } from "./resume-profile";
 import { applicationPage, listOrder, orderedApplications, pageChoice, statusFilter, type ListOrder, type PageChoice, type StatusFilter } from "./list-page";
 import { responseSplit, scoreAverages, statusCounts, tailorLift, weeklyCounts } from "./stats";
@@ -74,6 +75,7 @@ let statusFilterValue: StatusFilter = storedStatusFilter();
 let listOrderValue: ListOrder = storedListOrder();
 let pageIndex = 0;
 let lastAnalysis: Analysis | null = null;
+let clearedFlagsFor = "";
 let toastTimer = 0;
 let saving = false;
 let tailoring = false;
@@ -150,7 +152,10 @@ function wireEvents(): void {
     input.value = "";
     if (file) void loadProfileFromPdf(file);
   });
-  byId<HTMLTextAreaElement>("jd").addEventListener("input", () => dropTailorAfterEdit("job description"));
+  byId<HTMLTextAreaElement>("jd").addEventListener("input", () => {
+    clearedFlagsFor = "";
+    dropTailorAfterEdit("job description");
+  });
   byId<HTMLFormElement>("job-form").addEventListener("input", (event) => {
     const id = (event.target as HTMLElement).id;
     if (id === "company" || id === "role" || id === "url") discardAiReview();
@@ -269,6 +274,16 @@ function wireSettings(): void {
   applyModelChoice(loadGeminiModel());
   applyAccentChoice(accentChoice(readPreference(ACCENT_STORAGE_KEY)));
   applyDensityChoice(densityChoice(readPreference(DENSITY_STORAGE_KEY)));
+  renderStopWords();
+  const stopWordInput = byId<HTMLInputElement>("stop-word-input");
+  stopWordInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    commitStopWordInput(true);
+  });
+  stopWordInput.addEventListener("input", () => {
+    if (stopWordInput.value.includes(",")) commitStopWordInput(false);
+  });
   const defaultStatus = byId<HTMLSelectElement>("default-status");
   defaultStatus.value = defaultStatusChoice(readPreference(DEFAULT_STATUS_STORAGE_KEY));
   byId<HTMLSelectElement>("status").value = defaultStatus.value;
@@ -555,12 +570,25 @@ function scoreOpenJob(): void {
 }
 
 async function runAnalysis(): Promise<void> {
-  if (action === "tailor" || action === "save" || action === "review" || entering) return;
+  if (action === "tailor" || action === "save" || action === "review" || action === "analyze" || entering) return;
   const generation = ++analyzeGeneration;
   action = "analyze";
   try {
     commitSkillInput(true);
-    const analysis = analyze(readProfile(), byId<HTMLTextAreaElement>("jd").value);
+    const description = byId<HTMLTextAreaElement>("jd").value;
+    const flags = matchStopWords(description, loadStopWords());
+    const jobKey = description.trim();
+    if (flags.length > 0 && jobKey !== clearedFlagsFor) {
+      const choice = await askAboutFlags(flags);
+      if (generation !== analyzeGeneration) return;
+      if (choice === "reject") {
+        rejectFlaggedJob(flags);
+        return;
+      }
+      if (choice !== "continue") return;
+      clearedFlagsFor = jobKey;
+    }
+    const analysis = analyze(readProfile(), description);
     byId("result").hidden = true;
     byId("step-check").classList.remove("is-done");
     showAction("Analyzing", "Comparing the resume with this job.");
@@ -573,6 +601,117 @@ async function runAnalysis(): Promise<void> {
     action = null;
     hideAction();
   }
+}
+
+function renderStopWords(): void {
+  const words = loadStopWords();
+  const box = byId("stop-word-chips");
+  box.replaceChildren();
+  for (const word of words) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip";
+    chip.textContent = `${word} ×`;
+    chip.addEventListener("click", () => {
+      saveStopWords(words.filter((item) => item !== word));
+      clearedFlagsFor = "";
+      renderStopWords();
+    });
+    box.append(chip);
+  }
+}
+
+function commitStopWordInput(forceAll: boolean): void {
+  const input = byId<HTMLInputElement>("stop-word-input");
+  const raw = input.value;
+  if (!forceAll && !raw.includes(",")) return;
+  const parts = raw.split(",").map((part) => part.trim()).filter(Boolean);
+  if (!forceAll && !raw.trim().endsWith(",")) input.value = parts.pop() ?? "";
+  else input.value = "";
+  if (parts.length === 0) return;
+  saveStopWords([...loadStopWords(), ...parts]);
+  clearedFlagsFor = "";
+  renderStopWords();
+}
+
+function askAboutFlags(flags: string[]): Promise<"continue" | "reject" | "dismiss"> {
+  const layer = byId("flag-layer");
+  const list = byId("flag-list");
+  list.replaceChildren();
+  for (const flag of flags) {
+    const item = document.createElement("li");
+    item.textContent = flag;
+    list.append(item);
+  }
+  layer.hidden = false;
+  document.documentElement.classList.add("is-reviewing");
+  byId<HTMLButtonElement>("flag-continue").focus();
+  return new Promise((resolve) => {
+    const finish = (choice: "continue" | "reject" | "dismiss") => {
+      layer.hidden = true;
+      document.documentElement.classList.remove("is-reviewing");
+      layer.removeEventListener("click", onClick);
+      document.removeEventListener("keydown", onKey);
+      resolve(choice);
+    };
+    const onClick = (event: Event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      if (target.closest("#flag-continue")) finish("continue");
+      else if (target.closest("#flag-reject")) finish("reject");
+      else if (target.classList.contains("review-backdrop")) finish("dismiss");
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      finish("dismiss");
+    };
+    layer.addEventListener("click", onClick);
+    document.addEventListener("keydown", onKey);
+  });
+}
+
+function rejectFlaggedJob(flags: string[]): void {
+  const company = value("company").trim();
+  const role = value("role").trim();
+  if (!company && !role) {
+    toast("Enter a company or a role to save the rejection");
+    return;
+  }
+  const note = value("notes").trim();
+  const flagged = `Red flags: ${flags.join(", ")}`;
+  const application: Application = {
+    id: createId(),
+    company,
+    role,
+    url: value("url").trim(),
+    status: "rejected",
+    createdAt: new Date().toISOString(),
+    score: null,
+    tailoredScore: null,
+    aiScore: null,
+    notes: note ? `${note}\n${flagged}` : flagged,
+    headline: "",
+    resumeName: "",
+  };
+  applications = [application, ...applications];
+  persistApplications();
+  pageIndex = 0;
+  renderApplications();
+  clearJobDraft();
+  toast("Job saved as Rejected");
+}
+
+function clearJobDraft(): void {
+  for (const id of ["company", "role", "url", "jd", "notes"]) {
+    byId<HTMLInputElement | HTMLTextAreaElement>(id).value = "";
+  }
+  clearedFlagsFor = "";
+  lastAnalysis = null;
+  aiReview = null;
+  byId("result").hidden = true;
+  byId("step-check").classList.remove("is-done");
+  clearTailor();
 }
 
 async function tailorCurrentJob(): Promise<void> {
