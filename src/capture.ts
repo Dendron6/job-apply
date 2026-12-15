@@ -60,7 +60,8 @@ export function fieldsFromCapture(capture: JobCapture): { company: string; role:
 }
 
 export function findSalary(text: string): string {
-  const compact = text.replace(/\s+/g, " ").trim();
+  try {
+  const compact = text.replace(/\s+/g, " ").trim().slice(0, 20000);
   if (!compact) return "";
   const cur = String.raw`\b(?:USD|CAD|AUD|GBP|EUR)\b|\$|£|€`;
   const num = String.raw`\d{1,3}(?:[, ]\d{3})+(?:\.\d{1,2})?|\d{1,7}(?:\.\d{1,2})?`;
@@ -74,6 +75,9 @@ export function findSalary(text: string): string {
   if (!hasCurrency || (!hasUnit && !hasSize)) return "";
   const period = match[0].match(/\s(?:a|per)\s+(?:year|hour|month)\s*$/i)?.[0] ?? "";
   return `${match[1].trim()} – ${match[2].trim()}${period}`.replace(/\s+/g, " ").trim();
+  } catch {
+    return "";
+  }
 }
 
 export function salaryFromPosting(raw: string): string {
@@ -166,7 +170,13 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
     for (const button of nodesOf(root, "button")) {
       const label = `${textOf(button)} ${button.getAttribute?.("aria-label") ?? ""}`.toLowerCase().replace(/\s+/g, " ").trim();
       if (button.getAttribute?.("type") === "submit") continue;
-      if (label === "see more" || label === "show more" || label === "...more" || label === "…more" || label.includes("see more")) button.click?.();
+      if (label === "see more" || label === "show more" || label === "...more" || label === "…more" || label.includes("see more")) {
+        try {
+          button.click?.();
+        } catch {
+          /* the description is already on the page */
+        }
+      }
     }
   };
   const nearJob = (node: JobEl, id: string): boolean => {
@@ -237,8 +247,10 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
     };
     const shortName = (value: string): string => {
       const line = firstLine(value);
+      if (!line || line.length < 2 || line.length > 120) return "";
+      if ([...line].length < 2) return "";
       const pay = findSalary(line);
-      if (!line || [...line].length < 2 || line.length > 120 || sectionLabel(line) || isNoise(line) || isMeta(line) || line.toLowerCase() === "linkedin" || (pay && line.length <= pay.length + 12)) return "";
+      if (sectionLabel(line) || isNoise(line) || isMeta(line) || line.toLowerCase() === "linkedin" || (pay && line.length <= pay.length + 12)) return "";
       return line;
     };
     const dedupeRepeat = (value: string): string => {
@@ -259,6 +271,9 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
       return shortName(flat.length > firstLine(painted).length ? flat : painted);
     };
     let column: JobEl = chosen;
+    let role = "";
+    let company = "";
+    try {
     let current: JobEl = chosen;
     for (let depth = 0; depth < 8; depth += 1) {
       const parent = current.parentElement;
@@ -268,8 +283,8 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
     }
     const titleNode = column.querySelector?.(".job-details-jobs-unified-top-card__job-title, .jobs-unified-top-card__job-title, .job-details-jobs-unified-top-card__job-title-link");
     const companyNode = column.querySelector?.(".job-details-jobs-unified-top-card__company-name, .jobs-unified-top-card__company-name");
-    let role = readLabel(titleNode);
-    let company = readLabel(companyNode);
+    role = readLabel(titleNode);
+    company = readLabel(companyNode);
     const anchorText = (node: JobEl): string => dedupeRepeat((node.textContent || "").replace(/\s+/g, " ").trim());
     const titles: string[] = [];
     const companies: string[] = [];
@@ -357,6 +372,9 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
         }
       }
     }
+    } catch {
+      /* the description still opens without the heading */
+    }
     const pageTitle = doc.title ?? "";
     return {
       role,
@@ -402,9 +420,27 @@ function postedSalary(doc: JobDocument, text: string): string {
   }
 }
 
+function encodeJob(value: string): string {
+  let clean = "";
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code >= 55296 && code <= 56319) {
+      const next = value.charCodeAt(index + 1);
+      if (next >= 56320 && next <= 57343) {
+        clean += value[index] + value[index + 1];
+        index += 1;
+      }
+      continue;
+    }
+    if (code >= 56320 && code <= 57343) continue;
+    clean += value[index];
+  }
+  return encodeURIComponent(clean);
+}
+
 export function bookmarkletHref(pageUrl: string): string {
   const target = JSON.stringify(pageUrl.split("#")[0]);
-  const code = `(()=>{const findSalary=${findSalary.toString()};const salaryFromPosting=${salaryFromPosting.toString()};const postedSalary=${postedSalary.toString()};const collect=${collectJob.toString()};try{const payload=collect(document,location.href);if(!payload.text){alert("Open one job on the right, then try again.");return;}const dest=${target}+"#"+encodeURIComponent(JSON.stringify(payload));if(!window.open(dest,"_blank"))location.href=dest;}catch(error){alert("Easy Apply could not read this page.\\n"+(error&&error.message?error.message:error));}})();`;
+  const code = `(()=>{const findSalary=${findSalary.toString()};const salaryFromPosting=${salaryFromPosting.toString()};const postedSalary=${postedSalary.toString()};const collect=${collectJob.toString()};const encodeJob=${encodeJob.toString()};try{const payload=collect(document,location.href);if(!payload.text){alert("Open one job on the right, then try again.");return;}const dest=${target}+"#"+encodeJob(JSON.stringify(payload));let opened=false;try{opened=!!window.open(dest,"_blank");}catch{opened=false;}if(!opened)location.href=dest;}catch(error){alert("Easy Apply could not read this page.\\n"+(error&&error.message?error.message:error));}})();`;
   return `javascript:${encodeURIComponent(code)}`;
 }
 

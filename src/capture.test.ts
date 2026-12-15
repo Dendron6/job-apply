@@ -158,6 +158,7 @@ describe("findSalary", () => {
     expect(findSalary("60,000 - 70,000 USD")).toBe("60,000 – 70,000 USD");
     expect(findSalary("5-7 years of Playwright")).toBe("");
     expect(findSalary("Worked there 2020 - 2024")).toBe("");
+    expect(findSalary(`$128K/yr - $166K/yr ${"5-7 ".repeat(8000)}`)).toBe("$128K/yr – $166K/yr");
   });
 
   it("reads a structured posting range", () => {
@@ -194,8 +195,8 @@ describe("bookmarkletHref", () => {
     expect(code).toContain("window.open");
     expect(() => new Function(`"use strict";${code}`)).not.toThrow();
     const setup = code.slice("(()=>{".length, code.indexOf("try{"));
-    const read = new Function(`${setup} return findSalary("$128K/yr - $166K/yr") + "|" + findSalary("60000 - 70000 USD");`) as () => string;
-    expect(read()).toBe("$128K/yr – $166K/yr|60000 – 70000 USD");
+    const read = new Function(`${setup} return findSalary("$128K/yr - $166K/yr") + "|" + findSalary("60000 - 70000 USD") + "|" + encodeJob(String.fromCharCode(65, 55296, 66));`) as () => string;
+    expect(read()).toBe("$128K/yr – $166K/yr|60000 – 70000 USD|AB");
   });
 });
 
@@ -231,6 +232,23 @@ describe("collectJob", () => {
     const fields = fieldsFromCapture(capture);
     expect(fields.role).toBe("QA Engineer");
     expect(fields.company).toBe("Acme");
+  });
+
+  it("keeps the description when the page throws while expanding it", () => {
+    const doc = page("QA Engineer | Acme | LinkedIn", {
+      tag: "body",
+      children: [
+        {
+          children: [
+            { tag: "button", text: "see more", onClick: () => { throw new Error("page handler"); } },
+            { id: "job-details", text: longJob },
+          ],
+        },
+      ],
+    });
+    const capture = collectJob(doc, "https://www.linkedin.com/jobs/view/4242/");
+    expect(capture.text).toContain("Requirements");
+    expect(capture.url).toBe("https://www.linkedin.com/jobs/view/4242/");
   });
 
   it("takes the company from the open job heading, not a link inside the description", () => {
