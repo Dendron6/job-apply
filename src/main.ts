@@ -1591,13 +1591,10 @@ function applicationRow(application: Application): HTMLTableRowElement {
   row.append(companyCell(application));
   const role = cell(application.role || "—");
   role.className = "role-cell";
-  if (application.salary) {
-    const pay = document.createElement("span");
-    pay.className = "role-pay";
-    pay.textContent = application.salary;
-    role.append(pay);
-  }
   row.append(role);
+  const salary = cell(application.salary || "—");
+  salary.className = application.salary ? "salary-cell" : "score-empty";
+  row.append(salary);
   row.append(scoreCell(application.score));
   row.append(scoreCell(application.aiScore));
   row.append(scoreCell(application.tailoredScore));
