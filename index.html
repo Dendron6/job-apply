@@ -270,7 +270,7 @@
                   <span class="step-num" aria-hidden="true">4</span>
         <div>
                     <h4>Save</h4>
-                    <p>Add to list stores the application with its scores and a PDF of the resume named on step 4: Tailored resume or Profile resume. The status starts as the default from General.</p>
+                    <p>Add to list stores the application with its scores and a PDF of the resume named on step 4: Tailored resume or Profile resume. The status starts as the default from General. If this company and role, or this job link, is already in the list, you can cancel or add it anyway.</p>
                   </div>
                 </li>
               </ol>
@@ -585,6 +585,18 @@
       </div>
     </div>
     <div id="toast" role="status"></div>
+    <div id="duplicate-layer" class="review-layer" hidden>
+      <div class="review-backdrop"></div>
+      <div class="flag-window" role="dialog" aria-modal="true" aria-labelledby="duplicate-title">
+        <h2 id="duplicate-title">Already applied</h2>
+        <p class="review-legend">This job is already in your list.</p>
+        <ul id="duplicate-list" class="duplicate-list"></ul>
+        <div class="review-actions">
+          <button type="button" id="duplicate-cancel" class="ghost">Cancel</button>
+          <button type="button" id="duplicate-add" class="primary">Add anyway</button>
+        </div>
+      </div>
+    </div>
     <div id="flag-layer" class="review-layer" hidden>
       <div class="review-backdrop"></div>
       <div class="flag-window" role="dialog" aria-modal="true" aria-labelledby="flag-title">

@@ -44,6 +44,7 @@ import { loadStopWords, matchStopWords, saveStopWords } from "./stop-words";
 import { profileFromResumeText, profileHasContent } from "./resume-profile";
 import { applicationPage, listOrder, orderedApplications, pageChoice, statusFilter, type ListOrder, type PageChoice, type StatusFilter } from "./list-page";
 import { clearStatsCharts, renderStatsCharts, resizeStatsCharts } from "./charts";
+import { findDuplicateApplications } from "./duplicates";
 import { formatSalaryAmount, responseSplit, salaryChart, scoreAverages, statusCounts, tailorBands, tailorLift, weeklyCounts } from "./stats";
 import { exportData, importData, loadApplications, loadProfile, saveApplications, saveProfile } from "./storage";
 import "./style.css";
@@ -635,6 +636,48 @@ function commitStopWordInput(forceAll: boolean): void {
   saveStopWords([...loadStopWords(), ...parts]);
   clearedFlagsFor = "";
   renderStopWords();
+}
+
+function askAboutDuplicate(matches: Application[]): Promise<"add" | "cancel"> {
+  const list = byId("duplicate-list");
+  list.replaceChildren();
+  for (const match of matches) {
+    const item = document.createElement("li");
+    const title = document.createElement("strong");
+    title.textContent = [match.company, match.role].filter(Boolean).join(" · ") || "Saved application";
+    const meta = document.createElement("span");
+    const status = STATUSES.find((item) => item.id === match.status)?.label ?? match.status;
+    const date = new Date(match.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    meta.textContent = `${status} · ${date}`;
+    item.append(title, meta);
+    list.append(item);
+  }
+  const layer = byId("duplicate-layer");
+  layer.hidden = false;
+  document.documentElement.classList.add("is-reviewing");
+  byId<HTMLButtonElement>("duplicate-cancel").focus();
+  return new Promise((resolve) => {
+    const finish = (choice: "add" | "cancel") => {
+      layer.hidden = true;
+      document.documentElement.classList.remove("is-reviewing");
+      layer.removeEventListener("click", onClick);
+      document.removeEventListener("keydown", onKey);
+      resolve(choice);
+    };
+    const onClick = (event: Event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      if (target.closest("#duplicate-add")) finish("add");
+      else if (target.closest("#duplicate-cancel") || target.classList.contains("review-backdrop")) finish("cancel");
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      finish("cancel");
+    };
+    layer.addEventListener("click", onClick);
+    document.addEventListener("keydown", onKey);
+  });
 }
 
 function askAboutFlags(flags: string[]): Promise<"continue" | "reject" | "dismiss"> {
@@ -1352,6 +1395,16 @@ async function saveApplication(): Promise<void> {
   if (!company && !role) {
     toast("Enter a company or role title");
     return;
+  }
+  const duplicates = findDuplicateApplications(applications, { company, role, url: value("url").trim() });
+  if (duplicates.length > 0) {
+    saving = true;
+    try {
+      const choice = await askAboutDuplicate(duplicates);
+      if (choice !== "add") return;
+    } finally {
+      saving = false;
+    }
   }
   const profile = readProfile();
   if (tailoredDraft && tailoredDraft.addedSkills.length > 0) {
