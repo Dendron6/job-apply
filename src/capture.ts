@@ -98,7 +98,7 @@ export function salaryFromPosting(raw: string): string {
     const node = stack.pop();
     if (!node || typeof node !== "object") continue;
     if (Array.isArray(node)) {
-      stack.push(...node);
+      for (let index = 0; index < node.length; index += 1) stack.push(node[index]);
       continue;
     }
     const record = node as { "@type"?: string | string[]; "@graph"?: unknown; baseSalary?: unknown };
@@ -391,17 +391,21 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
 }
 
 function postedSalary(doc: JobDocument, text: string): string {
-  for (const script of Array.from(doc.querySelectorAll('script[type="application/ld+json"]'))) {
-    const salary = salaryFromPosting(script.textContent || script.innerText || "");
-    if (salary) return salary;
+  try {
+    for (const script of Array.from(doc.querySelectorAll('script[type="application/ld+json"]'))) {
+      const salary = salaryFromPosting(script.textContent || script.innerText || "");
+      if (salary) return salary;
+    }
+    return findSalary(text);
+  } catch {
+    return "";
   }
-  return findSalary(text);
 }
 
 export function bookmarkletHref(pageUrl: string): string {
   const target = JSON.stringify(pageUrl.split("#")[0]);
-  const code = `(()=>{const findSalary=${findSalary.toString()};const salaryFromPosting=${salaryFromPosting.toString()};const postedSalary=${postedSalary.toString()};const collect=${collectJob.toString()};const payload=collect(document,location.href);if(!payload.text){alert("Open one job on the right, then try again.");return;}const dest=${target}+"#"+encodeURIComponent(JSON.stringify(payload));if(!window.open(dest,"_blank"))location.href=dest;})();`;
-  return `javascript:${code}`;
+  const code = `(()=>{const findSalary=${findSalary.toString()};const salaryFromPosting=${salaryFromPosting.toString()};const postedSalary=${postedSalary.toString()};const collect=${collectJob.toString()};try{const payload=collect(document,location.href);if(!payload.text){alert("Open one job on the right, then try again.");return;}const dest=${target}+"#"+encodeURIComponent(JSON.stringify(payload));if(!window.open(dest,"_blank"))location.href=dest;}catch(error){alert("Easy Apply could not read this page.\\n"+(error&&error.message?error.message:error));}})();`;
+  return `javascript:${encodeURIComponent(code)}`;
 }
 
 function stringField(value: unknown): string {

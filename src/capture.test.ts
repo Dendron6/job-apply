@@ -184,13 +184,16 @@ describe("bookmarkletHref", () => {
   it("points at this page and stays valid JavaScript", () => {
     const href = bookmarkletHref("https://dendron6.github.io/job-apply/");
     expect(href.startsWith("javascript:")).toBe(true);
-    const code = href.slice("javascript:".length);
+    const url = new URL(href);
+    expect(url.search).toBe("");
+    expect(url.hash).toBe("");
+    const code = decodeURIComponent(href.slice("javascript:".length));
     expect(code).toContain("https://dendron6.github.io/job-apply/");
     expect(code).toContain("currentJobId");
     expect(code).toContain("Open one job on the right, then try again.");
-    expect(code.includes("%")).toBe(false);
+    expect(code).toContain("window.open");
     expect(() => new Function(`"use strict";${code}`)).not.toThrow();
-    const setup = code.slice("(()=>{".length, code.indexOf("const payload="));
+    const setup = code.slice("(()=>{".length, code.indexOf("try{"));
     const read = new Function(`${setup} return findSalary("$128K/yr - $166K/yr") + "|" + findSalary("60000 - 70000 USD");`) as () => string;
     expect(read()).toBe("$128K/yr – $166K/yr|60000 – 70000 USD");
   });
