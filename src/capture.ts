@@ -438,9 +438,18 @@ function encodeJob(value: string): string {
   return encodeURIComponent(clean);
 }
 
+function bookmarkletFunction(fn: Function): string {
+  const name = fn.name;
+  if (!/^[A-Za-z_$][\w$]*$/.test(name)) throw new Error("Bookmarklet helper lost its name");
+  return `const ${name}=${fn.toString()};`;
+}
+
 export function bookmarkletHref(pageUrl: string): string {
   const target = JSON.stringify(pageUrl.split("#")[0]);
-  const code = `(()=>{const findSalary=${findSalary.toString()};const salaryFromPosting=${salaryFromPosting.toString()};const postedSalary=${postedSalary.toString()};const collect=${collectJob.toString()};const encodeJob=${encodeJob.toString()};let bar;try{bar=document.createElement("div");bar.style.cssText="position:fixed;z-index:2147483647;top:0;left:0;right:0;padding:12px 16px;background:#111;color:#fff;font:16px sans-serif";bar.textContent="Opening Easy Apply…";(document.body||document.documentElement).appendChild(bar);const payload=collect(document,location.href);if(!payload.text){bar.textContent="Open one job on the right, then try again.";return;}const dest=${target}+"#"+encodeJob(JSON.stringify(payload));const link=document.createElement("a");link.href=dest;link.textContent="Open this job in Easy Apply";link.style.cssText="color:#fff;font-weight:700";bar.textContent="If this page stays here, ";bar.appendChild(link);location.assign(dest);}catch(error){const message="Easy Apply could not read this page. "+(error&&error.message?error.message:error);if(bar)bar.textContent=message;else alert(message);}})();`;
+  // The production build shortens function names. Each helper is stored under
+  // that shortened name, because the other helpers call it by that name.
+  const helpers = [findSalary, salaryFromPosting, postedSalary, collectJob, encodeJob].map(bookmarkletFunction).join("");
+  const code = `(()=>{const api=(()=>{${helpers}return{findSalary:${findSalary.name},salaryFromPosting:${salaryFromPosting.name},postedSalary:${postedSalary.name},collect:${collectJob.name},encodeJob:${encodeJob.name}};})();const findSalary=api.findSalary;const salaryFromPosting=api.salaryFromPosting;const postedSalary=api.postedSalary;const collect=api.collect;const encodeJob=api.encodeJob;let bar;try{bar=document.createElement("div");bar.style.cssText="position:fixed;z-index:2147483647;top:0;left:0;right:0;padding:12px 16px;background:#111;color:#fff;font:16px sans-serif";bar.textContent="Opening Easy Apply…";(document.body||document.documentElement).appendChild(bar);const payload=collect(document,location.href);if(!payload.text){bar.textContent="Open one job on the right, then try again.";return;}const dest=${target}+"#"+encodeJob(JSON.stringify(payload));const link=document.createElement("a");link.href=dest;link.textContent="Open this job in Easy Apply";link.style.cssText="color:#fff;font-weight:700";bar.textContent="If this page stays here, ";bar.appendChild(link);location.assign(dest);}catch(error){const message="Easy Apply could not read this page. "+(error&&error.message?error.message:error);if(bar)bar.textContent=message;else alert(message);}})();`;
   return `javascript:${encodeURIComponent(code)}`;
 }
 

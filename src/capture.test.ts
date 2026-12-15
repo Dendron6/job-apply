@@ -1,3 +1,7 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { bookmarkletHref, captureFromHash, collectJob, fieldsFromCapture, findSalary, salaryFromPosting } from "./capture";
 
@@ -198,6 +202,43 @@ describe("bookmarkletHref", () => {
     const setup = code.slice("(()=>{".length, code.indexOf("try{"));
     const read = new Function(`${setup} return findSalary("$128K/yr - $166K/yr") + "|" + findSalary("60000 - 70000 USD") + "|" + encodeJob(String.fromCharCode(65, 55296, 66));`) as () => string;
     expect(read()).toBe("$128K/yr – $166K/yr|60000 – 70000 USD|AB");
+  });
+
+  it("still reads the job after the production minifier renames helpers", async () => {
+    const { rolldown } = await import("rolldown");
+    const bundle = await rolldown({
+      input: fileURLToPath(new URL("./capture.ts", import.meta.url)),
+      platform: "neutral",
+    });
+    const built = await bundle.generate({ format: "esm", minify: true });
+    const code = built.output.find((file) => file.type === "chunk")?.code ?? "";
+    const dir = await mkdtemp(join(tmpdir(), "easy-apply-"));
+    const file = join(dir, "capture.mjs");
+    await writeFile(file, code);
+    try {
+      const mod = await import(pathToFileURL(file).href) as { bookmarkletHref: (page: string) => string };
+      const href = mod.bookmarkletHref("https://dendron6.github.io/job-apply/");
+      const script = decodeURIComponent(href.slice("javascript:".length));
+      const doc = page("Quality Assurance Engineer (Remote) at Troy Web Consulting | Jobs", {
+        tag: "body",
+        children: [
+          { tag: "h1", text: "Quality Assurance Engineer (Remote) at Troy Web Consulting" },
+          { tag: "main", text: `${longJob}\n60000 - 70000 USD` },
+        ],
+      });
+      (doc.body as unknown as { appendChild: (node: unknown) => void }).appendChild = () => {};
+      const open = new Function("document", "location", `return ${script.replace("location.assign(dest)", "return dest")}`) as (document: unknown, location: { href: string }) => string;
+      const dest = open({
+        ...doc,
+        createElement: () => ({ style: {}, textContent: "", appendChild() {} }),
+      }, { href: "https://careers.troyweb.com/quality-assurance-engineer-remote-308642/?ref=abc" });
+      const payload = JSON.parse(decodeURIComponent(dest.split("#")[1] ?? "")) as { role?: string; salary?: string; text?: string };
+      expect(payload.role).toContain("Quality Assurance Engineer");
+      expect(payload.salary).toContain("60000");
+      expect(payload.text).toContain("Playwright");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 
