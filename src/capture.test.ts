@@ -151,9 +151,13 @@ describe("fieldsFromCapture", () => {
 describe("findSalary", () => {
   it("reads a pay range and ignores a span of years", () => {
     expect(findSalary("Pay is $135K/yr - $200K/yr plus bonus")).toBe("$135K/yr – $200K/yr");
+    expect(findSalary("$128K/yr - $166K/yr")).toBe("$128K/yr – $166K/yr");
     expect(findSalary("The range is $120,000 to $160,000 a year.")).toBe("$120,000 – $160,000 a year");
     expect(findSalary("£60,000 - £80,000")).toBe("£60,000 – £80,000");
+    expect(findSalary("Compensation 60000 - 70000 USD")).toBe("60000 – 70000 USD");
+    expect(findSalary("60,000 - 70,000 USD")).toBe("60,000 – 70,000 USD");
     expect(findSalary("5-7 years of Playwright")).toBe("");
+    expect(findSalary("Worked there 2020 - 2024")).toBe("");
   });
 
   it("reads a structured posting range", () => {
@@ -184,10 +188,11 @@ describe("bookmarkletHref", () => {
     expect(code).toContain("https://dendron6.github.io/job-apply/");
     expect(code).toContain("currentJobId");
     expect(code).toContain("Open one job on the right, then try again.");
+    expect(code.includes("%")).toBe(false);
     expect(() => new Function(`"use strict";${code}`)).not.toThrow();
     const setup = code.slice("(()=>{".length, code.indexOf("const payload="));
-    const read = new Function(`${setup} return findSalary("$135K/yr - $200K/yr");`) as () => string;
-    expect(read()).toBe("$135K/yr – $200K/yr");
+    const read = new Function(`${setup} return findSalary("$128K/yr - $166K/yr") + "|" + findSalary("60000 - 70000 USD");`) as () => string;
+    expect(read()).toBe("$128K/yr – $166K/yr|60000 – 70000 USD");
   });
 });
 

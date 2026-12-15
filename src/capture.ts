@@ -62,12 +62,16 @@ export function fieldsFromCapture(capture: JobCapture): { company: string; role:
 export function findSalary(text: string): string {
   const compact = text.replace(/\s+/g, " ").trim();
   if (!compact) return "";
-  const lead = String.raw`(?:USD|CAD|AUD|GBP|EUR|\$|£|€)\s*\d{1,3}(?:[, ]\d{3})*(?:\.\d{1,2})?\s*[kK]?(?:\s*\/\s*(?:yr|year|hr|hour|mo|month))?`;
-  const amount = String.raw`(?:(?:USD|CAD|AUD|GBP|EUR|\$|£|€)\s*)?\d{1,3}(?:[, ]\d{3})*(?:\.\d{1,2})?\s*[kK]?(?:\s*\/\s*(?:yr|year|hr|hour|mo|month))?`;
-  const match = compact.match(new RegExp(String.raw`(${lead})\s*(?:-|–|—|to)\s*(${amount})(?:\s*(?:a|per)\s+(?:year|hour|month))?`, "i"));
+  const cur = String.raw`\b(?:USD|CAD|AUD|GBP|EUR)\b|\$|£|€`;
+  const num = String.raw`\d{1,3}(?:[, ]\d{3})+(?:\.\d{1,2})?|\d{1,7}(?:\.\d{1,2})?`;
+  const unit = String.raw`(?:\s*[kK])?(?:\s*\/\s*(?:yr|year|hr|hour|mo|month))?`;
+  const side = String.raw`(?:(?:${cur})\s*)?(?:${num})${unit}(?:\s*(?:${cur}))?`;
+  const match = compact.match(new RegExp(String.raw`(${side})\s*(?:-|–|—|\bto\b)\s*(${side})(?:\s*(?:a|per)\s+(?:year|hour|month))?`, "i"));
   if (!match?.[1] || !match[2]) return "";
-  const sides = `${match[1]} ${match[2]}`;
-  if (!/[kK]|,\d{3}|\d{4,}|\/(?:yr|year|hr|hour|mo|month)/i.test(sides)) return "";
+  const hasCurrency = new RegExp(cur, "i").test(match[0]);
+  const hasUnit = /[kK]|\/\s*(?:yr|year|hr|hour|mo|month)|(?:a|per)\s+(?:year|hour|month)/i.test(match[0]);
+  const hasSize = /,\d{3}|\d{4,}/.test(`${match[1]} ${match[2]}`);
+  if (!hasCurrency || (!hasUnit && !hasSize)) return "";
   const period = match[0].match(/\s(?:a|per)\s+(?:year|hour|month)\s*$/i)?.[0] ?? "";
   return `${match[1].trim()} – ${match[2].trim()}${period}`.replace(/\s+/g, " ").trim();
 }
@@ -240,9 +244,9 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
     const dedupeRepeat = (value: string): string => {
       const compact = value.replace(/\s+/g, " ").trim();
       const words = compact.split(" ");
-      if (words.length >= 2 && words.length % 2 === 0) {
-        const mid = words.length / 2;
-        if (words.slice(0, mid).join(" ") === words.slice(mid).join(" ")) return words.slice(0, mid).join(" ");
+      const mid = words.length / 2;
+      if (words.length >= 2 && mid === Math.floor(mid) && words.slice(0, mid).join(" ") === words.slice(mid).join(" ")) {
+        return words.slice(0, mid).join(" ");
       }
       const half = Math.floor(compact.length / 2);
       if (half > 1 && compact.slice(0, half) === compact.slice(half)) return compact.slice(0, half);
