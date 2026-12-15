@@ -362,7 +362,7 @@ function wireSettings(): void {
   window.setInterval(renderSync, 30_000);
 }
 
-const SETTINGS_TABS = ["general", "ai", "data", "shortcuts", "guide"] as const;
+const SETTINGS_TABS = ["general", "flags", "ai", "data", "shortcuts", "guide"] as const;
 type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 function settingsTab(value: string | undefined): SettingsTab {

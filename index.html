@@ -55,6 +55,7 @@
           <p class="menu-sync"><span class="sync-dot" aria-hidden="true"></span><span id="menu-sync-label">Not synced yet</span></p>
           <div class="menu-items">
             <button type="button" role="menuitem" data-open-settings="general">Settings<kbd>Ctrl ,</kbd></button>
+            <button type="button" role="menuitem" data-open-settings="flags">Red flags</button>
             <button type="button" role="menuitem" data-open-settings="data">Export and import</button>
             <button type="button" role="menuitem" data-open-settings="shortcuts">Keyboard shortcuts</button>
             <button type="button" role="menuitem" data-open-settings="guide">How it works</button>
@@ -71,6 +72,7 @@
           <nav class="settings-nav" role="tablist" aria-label="Settings sections">
             <h2 id="settings-title">Settings</h2>
             <button type="button" role="tab" id="tab-general" data-settings-tab="general" aria-controls="section-general" aria-selected="true">General</button>
+            <button type="button" role="tab" id="tab-flags" data-settings-tab="flags" aria-controls="section-flags" aria-selected="false">Red flags</button>
             <button type="button" role="tab" id="tab-ai" data-settings-tab="ai" aria-controls="section-ai" aria-selected="false">AI</button>
             <button type="button" role="tab" id="tab-data" data-settings-tab="data" aria-controls="section-data" aria-selected="false">Data</button>
             <button type="button" role="tab" id="tab-shortcuts" data-settings-tab="shortcuts" aria-controls="section-shortcuts" aria-selected="false">Shortcuts</button>
@@ -141,11 +143,12 @@
                   <span class="switch-thumb" aria-hidden="true"></span>
                 </span>
               </label>
+            </section>
+
+            <section id="section-flags" class="settings-section" role="tabpanel" aria-labelledby="tab-flags" data-settings-section="flags" hidden>
+              <h3>Red flags</h3>
               <div class="settings-stack">
-                <div>
-                  <p class="settings-name">Red flags</p>
-                  <p class="note">Skills or phrases that pause Analyze job. You can continue, or reject the job without a resume.</p>
-                </div>
+                <p class="note">Skills or phrases that pause Analyze job. You can continue, or reject the job without a resume.</p>
                 <div id="stop-word-chips" class="chips"></div>
                 <input id="stop-word-input" placeholder="Java, clearance — Enter or comma" aria-label="Red flag" />
               </div>
