@@ -244,7 +244,7 @@
                   <span class="step-num" aria-hidden="true">1</span>
                   <div>
                     <h4>Paste the job</h4>
-                    <p>Company, role and the job description. The description is what the resume is checked against.</p>
+                    <p>Company, role, link and the job description. A salary range is filled in when the page shows one. The description is what the resume is checked against.</p>
                   </div>
                 </li>
                 <li>
@@ -363,7 +363,10 @@
                 <label>Company <input id="company" /></label>
                 <label>Role <input id="role" /></label>
               </div>
-              <label>Job link <input id="url" type="url" placeholder="https://" /></label>
+              <div class="split">
+                <label>Job link <input id="url" type="url" placeholder="https://" /></label>
+                <label>Salary <input id="salary" placeholder="$120K – $160K" /></label>
+              </div>
               <label>Description <textarea id="jd" rows="12" placeholder="Paste the full job description, or send it here with the bookmarklet"></textarea></label>
             </div>
 
@@ -419,7 +422,7 @@
                     <option value="rejected">Rejected</option>
                   </select>
                 </label>
-                <label class="grow">Note <input id="notes" placeholder="Recruiter name, referral, salary" /></label>
+                <label class="grow">Note <input id="notes" placeholder="Recruiter name, referral" /></label>
                 <button type="button" id="save-app" class="primary">Add to list</button>
               </div>
               <p class="save-source"><span id="save-source" class="source-chip" data-source="profile">Profile resume</span><span id="resume-note" class="note">Add to list saves this resume as a PDF with the application.</span></p>

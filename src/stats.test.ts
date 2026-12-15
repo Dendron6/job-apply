@@ -8,6 +8,7 @@ function application(status: Status, createdAt: string, score: number | null = n
     company: status,
     role: "",
     url: "",
+    salary: "",
     status,
     createdAt,
     score,

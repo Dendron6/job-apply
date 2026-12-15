@@ -10,6 +10,7 @@ function application(id: string, status: Application["status"], createdAt: strin
     company: id,
     role: "",
     url: "",
+    salary: "",
     status,
     createdAt,
     score: null,

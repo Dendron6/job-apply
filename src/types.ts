@@ -42,6 +42,7 @@ export type Application = {
   company: string;
   role: string;
   url: string;
+  salary: string;
   status: Status;
   createdAt: string;
   score: number | null;

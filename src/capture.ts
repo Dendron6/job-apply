@@ -3,6 +3,7 @@ export type JobCapture = {
   company?: string;
   title?: string;
   url?: string;
+  salary?: string;
   text?: string;
 };
 
@@ -20,6 +21,7 @@ export function captureFromHash(hash: string): JobCapture | null {
       company: stringField(value.company),
       title: stringField(value.title),
       url: stringField(value.url),
+      salary: stringField(value.salary),
       text: stringField(value.text),
     };
   } catch {
@@ -27,7 +29,7 @@ export function captureFromHash(hash: string): JobCapture | null {
   }
 }
 
-export function fieldsFromCapture(capture: JobCapture): { company: string; role: string; url: string; text: string } {
+export function fieldsFromCapture(capture: JobCapture): { company: string; role: string; url: string; salary: string; text: string } {
   const title = capture.title ?? "";
   const heading = capture.role ?? "";
   const parts = title.split("|").map((part) => part.trim()).filter(Boolean);
@@ -52,8 +54,59 @@ export function fieldsFromCapture(capture: JobCapture): { company: string; role:
     company,
     role,
     url: capture.url ?? "",
+    salary: (capture.salary ?? "").trim() || findSalary(capture.text ?? ""),
     text: capture.text ?? "",
   };
+}
+
+export function findSalary(text: string): string {
+  const compact = text.replace(/\s+/g, " ").trim();
+  if (!compact) return "";
+  const lead = String.raw`(?:USD|CAD|AUD|GBP|EUR|\$|£|€)\s*\d{1,3}(?:[, ]\d{3})*(?:\.\d{1,2})?\s*[kK]?(?:\s*\/\s*(?:yr|year|hr|hour|mo|month))?`;
+  const amount = String.raw`(?:(?:USD|CAD|AUD|GBP|EUR|\$|£|€)\s*)?\d{1,3}(?:[, ]\d{3})*(?:\.\d{1,2})?\s*[kK]?(?:\s*\/\s*(?:yr|year|hr|hour|mo|month))?`;
+  const match = compact.match(new RegExp(String.raw`(${lead})\s*(?:-|–|—|to)\s*(${amount})(?:\s*(?:a|per)\s+(?:year|hour|month))?`, "i"));
+  if (!match?.[1] || !match[2]) return "";
+  const sides = `${match[1]} ${match[2]}`;
+  if (!/[kK]|,\d{3}|\d{4,}|\/(?:yr|year|hr|hour|mo|month)/i.test(sides)) return "";
+  const period = match[0].match(/\s(?:a|per)\s+(?:year|hour|month)\s*$/i)?.[0] ?? "";
+  return `${match[1].trim()} – ${match[2].trim()}${period}`.replace(/\s+/g, " ").trim();
+}
+
+export function salaryFromPosting(raw: string): string {
+  const money = (value: number): string => Math.round(value).toLocaleString("en-US");
+  const range = (salary: unknown): string => {
+    if (!salary || typeof salary !== "object") return "";
+    const record = salary as { currency?: string; value?: { minValue?: number; maxValue?: number; unitText?: string } };
+    const value = record.value;
+    if (!value || typeof value.minValue !== "number" || typeof value.maxValue !== "number") return "";
+    const mark = record.currency === "GBP" ? "£" : record.currency === "EUR" ? "€" : record.currency === "USD" || !record.currency ? "$" : `${record.currency} `;
+    const unit = value.unitText?.toUpperCase() === "HOUR" ? "/hr" : value.unitText?.toUpperCase() === "MONTH" ? "/mo" : "/yr";
+    return `${mark}${money(value.minValue)} – ${mark}${money(value.maxValue)}${unit}`;
+  };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return "";
+  }
+  const stack = [parsed];
+  while (stack.length) {
+    const node = stack.pop();
+    if (!node || typeof node !== "object") continue;
+    if (Array.isArray(node)) {
+      stack.push(...node);
+      continue;
+    }
+    const record = node as { "@type"?: string | string[]; "@graph"?: unknown; baseSalary?: unknown };
+    const kind = record["@type"];
+    const types = Array.isArray(kind) ? kind : [kind];
+    if (types.includes("JobPosting")) {
+      const salary = range(record.baseSalary);
+      if (salary) return salary;
+    }
+    if (record["@graph"]) stack.push(record["@graph"]);
+  }
+  return "";
 }
 
 type JobEl = {
@@ -166,7 +219,7 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
         }
       }
     }
-    if (!chosen || !chosenText) return { role: "", company: "", title: "", url: id ? `https://www.linkedin.com/jobs/view/${id}/` : href.split("#")[0], text: "" };
+    if (!chosen || !chosenText) return { role: "", company: "", title: "", url: id ? `https://www.linkedin.com/jobs/view/${id}/` : href.split("#")[0], salary: "", text: "" };
 
     const tooWide = (node: JobEl): boolean => {
       const ids = (node.innerHTML ?? "").match(/\/jobs\/view\/\d+/g) ?? [];
@@ -180,7 +233,8 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
     };
     const shortName = (value: string): string => {
       const line = firstLine(value);
-      if (!line || [...line].length < 2 || line.length > 120 || sectionLabel(line) || isNoise(line) || isMeta(line) || line.toLowerCase() === "linkedin") return "";
+      const pay = findSalary(line);
+      if (!line || [...line].length < 2 || line.length > 120 || sectionLabel(line) || isNoise(line) || isMeta(line) || line.toLowerCase() === "linkedin" || (pay && line.length <= pay.length + 12)) return "";
       return line;
     };
     const dedupeRepeat = (value: string): string => {
@@ -305,6 +359,7 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
       company,
       title: role && company ? "" : usefulPageTitle(pageTitle),
       url: id ? `https://www.linkedin.com/jobs/view/${id}/` : href.split("#")[0],
+      salary: postedSalary(doc, `${textOf(column)}\n${chosenText}`),
       text: chosenText.slice(0, 40000),
     };
   }
@@ -320,18 +375,28 @@ export function collectJob(doc: JobDocument, href: string): JobCapture {
   }
   if (!text) text = textOf(doc.body);
   const site = doc.querySelector('meta[property="og:site_name"]');
+  const heading = doc.querySelector("h1");
   return {
-    role: textOf(doc.querySelector("h1")),
+    role: textOf(heading),
     company: site?.content || site?.getAttribute?.("content") || "",
     title: doc.title ?? "",
     url: href,
+    salary: postedSalary(doc, `${textOf(heading?.parentElement)}\n${text}`),
     text: text.slice(0, 40000),
   };
 }
 
+function postedSalary(doc: JobDocument, text: string): string {
+  for (const script of Array.from(doc.querySelectorAll('script[type="application/ld+json"]'))) {
+    const salary = salaryFromPosting(script.textContent || script.innerText || "");
+    if (salary) return salary;
+  }
+  return findSalary(text);
+}
+
 export function bookmarkletHref(pageUrl: string): string {
   const target = JSON.stringify(pageUrl.split("#")[0]);
-  const code = `(()=>{const collect=${collectJob.toString()};const payload=collect(document,location.href);if(!payload.text){alert("Open one job on the right, then try again.");return;}const dest=${target}+"#"+encodeURIComponent(JSON.stringify(payload));if(!window.open(dest,"_blank"))location.href=dest;})();`;
+  const code = `(()=>{const findSalary=${findSalary.toString()};const salaryFromPosting=${salaryFromPosting.toString()};const postedSalary=${postedSalary.toString()};const collect=${collectJob.toString()};const payload=collect(document,location.href);if(!payload.text){alert("Open one job on the right, then try again.");return;}const dest=${target}+"#"+encodeURIComponent(JSON.stringify(payload));if(!window.open(dest,"_blank"))location.href=dest;})();`;
   return `javascript:${code}`;
 }
 

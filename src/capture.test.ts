@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookmarkletHref, captureFromHash, collectJob, fieldsFromCapture } from "./capture";
+import { bookmarkletHref, captureFromHash, collectJob, fieldsFromCapture, findSalary, salaryFromPosting } from "./capture";
 
 type Fake = {
   id?: string;
@@ -148,6 +148,23 @@ describe("fieldsFromCapture", () => {
   });
 });
 
+describe("findSalary", () => {
+  it("reads a pay range and ignores a span of years", () => {
+    expect(findSalary("Pay is $135K/yr - $200K/yr plus bonus")).toBe("$135K/yr – $200K/yr");
+    expect(findSalary("The range is $120,000 to $160,000 a year.")).toBe("$120,000 – $160,000 a year");
+    expect(findSalary("£60,000 - £80,000")).toBe("£60,000 – £80,000");
+    expect(findSalary("5-7 years of Playwright")).toBe("");
+  });
+
+  it("reads a structured posting range", () => {
+    const raw = JSON.stringify({
+      "@type": "JobPosting",
+      baseSalary: { currency: "USD", value: { minValue: 120000, maxValue: 150000, unitText: "YEAR" } },
+    });
+    expect(salaryFromPosting(raw)).toBe("$120,000 – $150,000/yr");
+  });
+});
+
 describe("captureFromHash", () => {
   it("reads a job payload from the hash", () => {
     const hash = `#${encodeURIComponent(JSON.stringify({ title: "QA Engineer", text: "Playwright", url: "https://example.com/job" }))}`;
@@ -168,6 +185,9 @@ describe("bookmarkletHref", () => {
     expect(code).toContain("currentJobId");
     expect(code).toContain("Open one job on the right, then try again.");
     expect(() => new Function(`"use strict";${code}`)).not.toThrow();
+    const setup = code.slice("(()=>{".length, code.indexOf("const payload="));
+    const read = new Function(`${setup} return findSalary("$135K/yr - $200K/yr");`) as () => string;
+    expect(read()).toBe("$135K/yr – $200K/yr");
   });
 });
 
@@ -261,6 +281,7 @@ describe("collectJob", () => {
               text: "QA Automation Engineer",
               painted: "Q",
             },
+            { tag: "a", href: "https://www.linkedin.com/jobs/search-results/?currentJobId=4463926566", text: "$135K/yr - $200K/yr" },
             { tag: "a", href: "https://www.linkedin.com/jobs/search-results/?currentJobId=4463926566", text: "Remote" },
             { tag: "a", href: "https://www.linkedin.com/safety/go/?url=https%3A%2F%2Fjobs.ashbyhq.com", label: "Apply on company website", text: "Apply" },
             {
@@ -277,6 +298,7 @@ describe("collectJob", () => {
     const capture = collectJob(doc, "https://www.linkedin.com/jobs/search-results/?currentJobId=4463926566&keywords=QA");
     expect(capture.role).toBe("QA Automation Engineer");
     expect(capture.company).toBe("Prudentia Sciences");
+    expect(capture.salary).toBe("$135K/yr – $200K/yr");
     expect(capture.url).toBe("https://www.linkedin.com/jobs/view/4463926566/");
     expect(capture.text).toContain("Requirements");
   });
@@ -331,12 +353,13 @@ describe("collectJob", () => {
       tag: "body",
       children: [
         { tag: "h1", text: "Engineer" },
-        { classes: ["posting-page"], text: longJob },
+        { classes: ["posting-page"], text: `Compensation $90/hr - $120/hr.\n${longJob}` },
         { tag: "main", text: `${longJob}\nFooter` },
       ],
     }), "https://boards.greenhouse.io/acme/jobs/1");
-    expect(posting.text).toBe(longJob);
+    expect(posting.text).toContain("Requirements");
     expect(posting.role).toBe("Engineer");
+    expect(posting.salary).toBe("$90/hr – $120/hr");
 
     const body = collectJob(page("Engineer at Acme | Acme", {
       tag: "body",

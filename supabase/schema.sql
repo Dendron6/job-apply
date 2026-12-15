@@ -35,6 +35,7 @@ create table if not exists public.applications (
 
 alter table public.applications add column if not exists tailored_score integer;
 alter table public.applications add column if not exists ai_score integer;
+alter table public.applications add column if not exists salary text not null default '';
 
 create index if not exists applications_user_id_idx on public.applications (user_id);
 

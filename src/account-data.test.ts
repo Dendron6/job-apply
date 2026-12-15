@@ -10,6 +10,7 @@ function application(): Application {
     company: "Troy Web",
     role: "QA Engineer",
     url: "https://example.com/job",
+    salary: "$120,000 – $150,000/yr",
     status: "applied",
     createdAt: "2026-12-08T00:00:00.000Z",
     score: 80,
@@ -35,6 +36,7 @@ describe("account rows", () => {
     expect(applicationFromRow(row)?.company).toBe("Troy Web");
     expect(applicationFromRow(row)?.tailoredScore).toBe(92);
     expect(applicationFromRow(row)?.aiScore).toBe(74);
+    expect(applicationFromRow(row)?.salary).toBe("$120,000 – $150,000/yr");
     expect(applicationFromRow({ ...row, tailored_score: null })?.tailoredScore).toBeNull();
     expect(applicationFromRow({ ...row, ai_score: null })?.aiScore).toBeNull();
     expect(applicationFromRow({ ...row, id: "app-1" })).toBeNull();
@@ -47,7 +49,7 @@ describe("account rows", () => {
 
   it("explains a missing score column", () => {
     expect(cloudErrorMessage({ code: "PGRST204", message: "Could not find the 'ai_score' column of 'applications' in the schema cache" })).toBe(
-      "Saved in this browser. Add the new score column in the Supabase SQL editor so the account can store it.",
+      "Saved in this browser. Add the new column in the Supabase SQL editor so the account can store it.",
     );
   });
 

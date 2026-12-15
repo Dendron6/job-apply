@@ -8,6 +8,7 @@ function application(patch: Partial<Application> = {}): Application {
     company: "Troy Web",
     role: "QA Engineer",
     url: "",
+    salary: "",
     status: "applied",
     createdAt: "2026-12-08T00:00:00.000Z",
     score: 67,
@@ -40,6 +41,7 @@ describe("backup resumes", () => {
     expect(older?.applications[0]?.resumeName).toBe("");
     expect(older?.applications[0]?.tailoredScore).toBeNull();
     expect(older?.applications[0]?.aiScore).toBeNull();
+    expect(older?.applications[0]?.salary).toBe("");
     expect(older?.resumes).toEqual([]);
   });
 });

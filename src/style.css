@@ -1655,6 +1655,8 @@ td a { color: var(--link); text-underline-offset: 3px; }
 
 .role-cell { min-width: 140px; }
 
+.role-pay { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 500; }
+
 .score-empty { color: var(--line); }
 
 .score-badge {

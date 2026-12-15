@@ -92,6 +92,7 @@ function sanitizeApplication(value: unknown): Application | null {
     company: typeof raw.company === "string" ? raw.company : "",
     role: typeof raw.role === "string" ? raw.role : "",
     url: typeof raw.url === "string" ? raw.url : "",
+    salary: typeof raw.salary === "string" ? raw.salary : "",
     status,
     createdAt: typeof raw.createdAt === "string" ? raw.createdAt : new Date().toISOString(),
     score: typeof raw.score === "number" ? raw.score : null,

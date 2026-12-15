@@ -557,6 +557,7 @@ function applyIncomingJob(): void {
   if (fields.company) byId<HTMLInputElement>("company").value = fields.company;
   if (fields.role) byId<HTMLInputElement>("role").value = fields.role;
   if (fields.url) byId<HTMLInputElement>("url").value = fields.url;
+  byId<HTMLInputElement>("salary").value = fields.salary;
   if (fields.text) byId<HTMLTextAreaElement>("jd").value = fields.text;
   clearTailor();
   scoreOpenJob();
@@ -685,6 +686,7 @@ function rejectFlaggedJob(flags: string[]): void {
     company,
     role,
     url: value("url").trim(),
+    salary: value("salary").trim(),
     status: "rejected",
     createdAt: new Date().toISOString(),
     score: null,
@@ -703,7 +705,7 @@ function rejectFlaggedJob(flags: string[]): void {
 }
 
 function clearJobDraft(): void {
-  for (const id of ["company", "role", "url", "jd", "notes"]) {
+  for (const id of ["company", "role", "url", "salary", "jd", "notes"]) {
     byId<HTMLInputElement | HTMLTextAreaElement>(id).value = "";
   }
   clearedFlagsFor = "";
@@ -1370,6 +1372,7 @@ async function saveApplication(): Promise<void> {
       company,
       role,
       url: value("url").trim(),
+      salary: value("salary").trim(),
       status: byId<HTMLSelectElement>("status").value as Status,
       createdAt: new Date().toISOString(),
       score: analysis.score,
@@ -1588,6 +1591,12 @@ function applicationRow(application: Application): HTMLTableRowElement {
   row.append(companyCell(application));
   const role = cell(application.role || "—");
   role.className = "role-cell";
+  if (application.salary) {
+    const pay = document.createElement("span");
+    pay.className = "role-pay";
+    pay.textContent = application.salary;
+    role.append(pay);
+  }
   row.append(role);
   row.append(scoreCell(application.score));
   row.append(scoreCell(application.aiScore));
